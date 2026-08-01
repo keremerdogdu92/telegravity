@@ -1,0 +1,6 @@
+node_modules/
+temp_*.png
+temp_*.oga
+temp_*.wav
+.env
+*.log
