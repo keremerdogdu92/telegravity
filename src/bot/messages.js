@@ -29,6 +29,8 @@ async function handleUserMessage(bot, msg, config) {
     message_thread_id: msg.message_thread_id
   });
 
+  let statusDeleted = false;
+
   const res = await withPage(config, async (page) => {
     // Eğer mesaj belirli bir Topic/Proje başlığından geldiyse önce o projeye tıkla
     if (targetProject) {
@@ -54,6 +56,7 @@ async function handleUserMessage(bot, msg, config) {
     // 3. Metin olarak yanıtı oku (Ekran görüntüsü yerine metin odaklı)
     const agentRes = await readLastAgentResponse(page);
     await bot.deleteMessage(chatId, statusMsg.message_id).catch(() => {});
+    statusDeleted = true;
 
     if (agentRes && agentRes.text) {
       await sendLongText(bot, chatId, agentRes.text, { message_thread_id: msg.message_thread_id });
@@ -69,11 +72,20 @@ async function handleUserMessage(bot, msg, config) {
   });
 
   if (res.error) {
-    bot.editMessageText(`❌ **Bağlantı Hatası:**\n\n${res.error}\n\nLütfen Antigravity masaüstü uygulamasını uzaktan kumanda modunda başlattığınızdan emin olun.`, {
-      chat_id: chatId,
-      message_id: statusMsg.message_id,
-      parse_mode: 'Markdown'
-    }).catch(() => {});
+    if (statusDeleted) {
+      // Mesaj zaten silinmişse yeni mesaj gönder
+      bot.sendMessage(chatId, `❌ **Bağlantı Hatası:**\n\n${res.error}\n\nLütfen Antigravity masaüstü uygulamasını uzaktan kumanda modunda başlattığınızdan emin olun.`, {
+        parse_mode: 'Markdown',
+        message_thread_id: msg.message_thread_id
+      });
+    } else {
+      // Mesaj hâlâ duruyorsa edit et
+      bot.editMessageText(`❌ **Bağlantı Hatası:**\n\n${res.error}\n\nLütfen Antigravity masaüstü uygulamasını uzaktan kumanda modunda başlattığınızdan emin olun.`, {
+        chat_id: chatId,
+        message_id: statusMsg.message_id,
+        parse_mode: 'Markdown'
+      }).catch(() => {});
+    }
   }
 }
 

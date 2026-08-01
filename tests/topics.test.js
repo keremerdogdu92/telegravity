@@ -21,4 +21,25 @@ describe('Telegram Forum Topics Engine', () => {
     expect(mockBot.createForumTopic).toHaveBeenCalledTimes(2);
     expect(getProjectForTopic(999)).toBeDefined();
   });
+
+  it('should return undefined when telegramForumChatId is missing', async () => {
+    const { syncProjectTopics } = await import('../src/engine/topics.js');
+    const mockBot = { createForumTopic: vi.fn() };
+    const mockConfig = { telegramForumChatId: '' };
+
+    await syncProjectTopics(mockBot, mockConfig, [{ name: 'ProjectX' }]);
+    expect(mockBot.createForumTopic).not.toHaveBeenCalled();
+  });
+
+  it('should resolve topic thread id by project name using getTopicForProject', async () => {
+    const { syncProjectTopics, getTopicForProject } = await import('../src/engine/topics.js');
+    const mockBot = {
+      createForumTopic: vi.fn().mockResolvedValue({ message_thread_id: 888 })
+    };
+    const mockConfig = { telegramForumChatId: '-100999' };
+
+    await syncProjectTopics(mockBot, mockConfig, [{ name: 'AlphaProject' }]);
+    const threadId = getTopicForProject('AlphaProject');
+    expect(threadId).toBe(888);
+  });
 });

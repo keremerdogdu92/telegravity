@@ -3,6 +3,7 @@ const { takeScreenshot } = require('../features/screenshots');
 const { showModelSelector } = require('../features/models');
 const { showArtifactList } = require('../features/artifacts');
 const { withPage } = require('../engine/cdp');
+const { isAuthorized } = require('./middleware');
 
 function registerCommands(bot, config) {
   bot.setMyCommands([
@@ -11,11 +12,14 @@ function registerCommands(bot, config) {
     { command: 'screen', description: '📸 Antigravity masaüstü anlık ekran görüntüsü' },
     { command: 'artifacts', description: '📄 Planlar ve artifactler' },
     { command: 'model', description: '🧠 AI Model Değiştir (Flash / Pro / Next)' },
+    { command: 'terminal', description: '💻 Son terminal çıktılarını göster' },
+    { command: 'diff', description: '🔍 Son git diff değişikliklerini göster' },
     { command: 'status', description: '⚡ Bağlantı ve otomatik onay durumu' },
     { command: 'help', description: '❓ Kullanım rehberi ve komut açıklamaları' }
   ]).catch(err => console.error('Command menu error:', err));
 
   bot.onText(/\/start|\/help/, (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
     const chatId = msg.chat.id;
     const helpText =
       `🤖 **TeleGravity — Antigravity Telegram Köprüsü**\n\n` +
@@ -24,35 +28,69 @@ function registerCommands(bot, config) {
       `• \`/projects\` : **Projeleri ve Alt Sohbetleri Listeler.**\n` +
       `• \`/new\` : **Mevcut Projede Yeni Sohbet Başlatır.**\n` +
       `• \`/screen\` : **Anlık Ekran Görüntüsü Alır.**\n` +
-      `• \`/artifacts\` : **Planlar ve Raporları Gösterir (Proceed Butonlu).**\n` +
-      `• \`/model\` : **AI Modeli Değiştirir (Flash/Pro/Next).**\n` +
+      `• \`/artifacts\` : **Planlar ve Raporları Gösterir.**\n` +
+      `• \`/model\` : **AI Modeli Değiştirir.**\n` +
+      `• \`/terminal\` : **Son Terminal Çıktılarını Gösterir.**\n` +
+      `• \`/diff\` : **Son Git Değişikliklerini Gösterir.**\n` +
       `• \`/status\` : **Bağlantı ve Onay Durumu.**\n\n` +
       `⚡ **NASIL TALİMAT VERİLİR?**\n` +
-      `Hiçbir komut yazmadan **doğrudan mesaj yazarsanız**, bot isteğinizi masaüstünüze iletir, çalıştırır ve ekran çıktısını döner!`;
+      `Hiçbir komut yazmadan **doğrudan mesaj yazarsanız**, bot isteğinizi masaüstünüze iletir!`;
     bot.sendMessage(chatId, helpText, { parse_mode: 'Markdown' });
   });
 
   bot.onText(/\/projects/, (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
     listProjects(bot, msg.chat.id, config);
   });
 
   bot.onText(/\/new/, (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
     startNewConversation(bot, msg.chat.id, config);
   });
 
   bot.onText(/\/screen|\/Screen/, (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
     takeScreenshot(bot, msg.chat.id, config);
   });
 
   bot.onText(/\/artifacts|\/plan/, (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
     showArtifactList(bot, msg.chat.id);
   });
 
   bot.onText(/\/model/, (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
     showModelSelector(bot, msg.chat.id, config);
   });
 
+  bot.onText(/\/terminal/, async (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
+    const chatId = msg.chat.id;
+    const res = await withPage(config, async (page) => {
+      return await page.evaluate(() => {
+        const termElem = document.querySelector('.xterm-rows') || document.querySelector('[class*="terminal"]');
+        return termElem ? termElem.innerText : 'Terminal çıktısı okunamadı.';
+      });
+    });
+    const { sendLongText } = require('../utils/telegram-helpers');
+    await sendLongText(bot, chatId, `💻 **Son Terminal Çıktısı:**\n\n\`\`\`\n${res.error || res}\n\`\`\``);
+  });
+
+  bot.onText(/\/diff/, async (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
+    const chatId = msg.chat.id;
+    const res = await withPage(config, async (page) => {
+      return await page.evaluate(() => {
+        const diffElem = document.querySelector('[class*="diff"]') || document.querySelector('.monaco-editor');
+        return diffElem ? diffElem.innerText : 'Diff görünümü bulunamadı.';
+      });
+    });
+    const { sendLongText } = require('../utils/telegram-helpers');
+    await sendLongText(bot, chatId, `🔍 **Son Git Diff:**\n\n\`\`\`\n${res.error || res}\n\`\`\``);
+  });
+
   bot.onText(/\/status/, async (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
     const chatId = msg.chat.id;
     const res = await withPage(config, async (page) => {
       return true;

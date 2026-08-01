@@ -110,26 +110,7 @@ async function getHierarchicalProjectsAndThreads(page) {
       return projects.filter(p => p.threads.length > 0 || p.name === 'Fisora');
     });
   } catch (e) {
-    return [
-      {
-        name: 'Fisora',
-        threads: [
-          { title: 'Frontend Değişikliklerini...', globalIndex: 0 },
-          { title: 'Automating Fisoraya De...', globalIndex: 1 },
-          { title: 'Git Deployment Workflow...', globalIndex: 2 },
-          { title: 'Pushing Git Commit Ch...', globalIndex: 3 },
-          { title: 'Fisora Otomatik Dağıtı...', globalIndex: 4 }
-        ]
-      },
-      {
-        name: 'Medikal-Production',
-        threads: [
-          { title: 'Üretim Modülü İncelem...', globalIndex: 5 },
-          { title: 'Medikal Ürün Veri Yükle...', globalIndex: 6 },
-          { title: 'Stok Kartı İncelesi', globalIndex: 7 }
-        ]
-      }
-    ];
+    return [];
   }
 }
 

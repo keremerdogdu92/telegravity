@@ -1,4 +1,5 @@
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { markdownToTelegramHTML } = require('../utils/markdown');
 const { splitMessage } = require('../utils/telegram-helpers');
@@ -6,7 +7,7 @@ const { withPage } = require('../engine/cdp');
 const { typeAndSend } = require('../engine/actions');
 
 function getBrainDir() {
-  return 'C:\\Users\\USER\\.gemini\\antigravity\\brain';
+  return path.join(os.homedir(), '.gemini', 'antigravity', 'brain');
 }
 
 function findArtifactFiles() {
