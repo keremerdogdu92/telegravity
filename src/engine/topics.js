@@ -1,7 +1,8 @@
 ﻿const fs = require('fs');
 const path = require('path');
+const os = require('os');
 
-const STATE_DIR = path.join(__dirname, '../../.telegravity');
+const STATE_DIR = process.env.VITEST ? path.join(os.tmpdir(), 'telegravity-vitest', String(process.pid)) : path.join(__dirname, '../../.telegravity');
 const STATE_FILE = path.join(STATE_DIR, 'topics.json');
 const STANDALONE_KEY = '__standalone__';
 
@@ -71,5 +72,6 @@ function getProjectForTopic(threadId) { const context = getTopicContext(threadId
 
 loadTopicState();
 module.exports = { syncWorkspaceTopics, getTopicContext, setActiveConversation, getTopicForProject, getStandaloneTopic, getProjectForTopic, topicMap, keyToTopicMap, STANDALONE_KEY };
+
 
 
