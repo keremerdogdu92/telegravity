@@ -1,4 +1,4 @@
-﻿const fs = require('fs');
+const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
@@ -63,7 +63,13 @@ function getTopicContext(threadId) {
 function setActiveConversation(threadId, conversation) {
   const context = getTopicContext(threadId);
   if (!context) return null;
-  return registerTopic(threadId, { ...context, activeConversationId: conversation?.id || null, activeConversationTitle: conversation?.title || null });
+  return registerTopic(threadId, { ...context, activeConversationId: conversation?.id || null, activeConversationTitle: conversation?.title || null, pendingNewConversation: false });
+}
+
+function setPendingNewConversation(threadId, pending = true) {
+  const context = getTopicContext(threadId);
+  if (!context) return null;
+  return registerTopic(threadId, { ...context, activeConversationId: null, activeConversationTitle: null, pendingNewConversation: Boolean(pending) });
 }
 
 function getTopicForProject(projectName) { if (!topicMap.size) loadTopicState(); return keyToTopicMap.get(topicKeyForProject(projectName)); }
@@ -71,7 +77,7 @@ function getStandaloneTopic() { if (!topicMap.size) loadTopicState(); return key
 function getProjectForTopic(threadId) { const context = getTopicContext(threadId); return context?.type === 'project' ? context.projectName : null; }
 
 loadTopicState();
-module.exports = { syncWorkspaceTopics, getTopicContext, setActiveConversation, getTopicForProject, getStandaloneTopic, getProjectForTopic, topicMap, keyToTopicMap, STANDALONE_KEY };
+module.exports = { syncWorkspaceTopics, getTopicContext, setActiveConversation, setPendingNewConversation, getTopicForProject, getStandaloneTopic, getProjectForTopic, topicMap, keyToTopicMap, STANDALONE_KEY };
 
 
 

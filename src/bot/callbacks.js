@@ -7,6 +7,9 @@ const { viewArtifact, proceedArtifact } = require('../features/artifacts');
 const { activateApproval, activateQuestionAction, activateToolAction } = require('../engine/interactions');
 const { getInteraction, deleteInteraction } = require('../engine/interaction-registry');
 const { withPage } = require('../engine/cdp');
+const { showTopicDashboard } = require('../features/topic-dashboard');
+const { listTopicConversations, startNewConversation } = require('../features/projects');
+const { showAgents, showInbox } = require('../features/dashboard');
 
 function registerCallbacks(bot, config) {
   bot.on('callback_query', async (query) => {
@@ -18,6 +21,36 @@ function registerCallbacks(bot, config) {
     }
 
     const data = query.data || '';
+    if (data.startsWith('topic:')) {
+      const action = data.slice('topic:'.length);
+      const msg = query.message;
+      if (action === 'dashboard') {
+        await showTopicDashboard(bot, msg, config, msg.message_id);
+        await bot.answerCallbackQuery(query.id).catch(() => {});
+        return;
+      }
+      if (action === 'conversations') {
+        await listTopicConversations(bot, msg, config);
+        await bot.answerCallbackQuery(query.id).catch(() => {});
+        return;
+      }
+      if (action === 'new') {
+        await startNewConversation(bot, msg, config);
+        await bot.answerCallbackQuery(query.id, { text: 'New conversation opened.' }).catch(() => {});
+        return;
+      }
+      if (action === 'agents') {
+        await showAgents(bot, chatId, config, { message_thread_id: msg.message_thread_id });
+        await bot.answerCallbackQuery(query.id).catch(() => {});
+        return;
+      }
+      if (action === 'inbox') {
+        await showInbox(bot, chatId, config, { message_thread_id: msg.message_thread_id });
+        await bot.answerCallbackQuery(query.id).catch(() => {});
+        return;
+      }
+    }
+
     if (data.startsWith('approval:')) {
       const interactionId = data.slice('approval:'.length);
       const res = await withPage(config, async (page) => activateApproval(page, interactionId));

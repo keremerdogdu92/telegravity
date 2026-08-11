@@ -7,9 +7,11 @@ const { isAuthorized } = require('./middleware');
 const { showAgents, showInbox } = require('../features/dashboard');
 const { discoverNavigation } = require('../engine/navigation');
 const { syncWorkspaceTopics } = require('../engine/topics');
+const { showTopicDashboard } = require('../features/topic-dashboard');
 
 function registerCommands(bot, config) {
   bot.setMyCommands([
+    { command: 'workspace', description: '🎛️ Bu topic kontrol paneli' },
     { command: 'projects', description: '📂 Projeler ve sohbetler' },
     { command: 'conversations', description: '💬 Bu topic icindeki sohbetler' },
     { command: 'topics', description: '🧵 Telegram topiclerini projelerle senkronla' },
@@ -41,6 +43,11 @@ function registerCommands(bot, config) {
       `⚡ **NASIL TALİMAT VERİLİR?**\n` +
       `Hiçbir komut yazmadan **doğrudan mesaj yazarsanız**, bot isteğinizi masaüstünüze iletir!`;
     bot.sendMessage(chatId, helpText, { parse_mode: 'Markdown' });
+  });
+
+  bot.onText(/\/workspace/, async (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
+    await showTopicDashboard(bot, msg, config);
   });
 
   bot.onText(/\/agents/, async (msg) => {

@@ -6,6 +6,7 @@ const { discoverNavigation } = require('../engine/navigation');
 const { extractAgentState } = require('../engine/state-extractor');
 const { setInteraction } = require('../engine/interaction-registry');
 const { formatTimeline } = require('./agent-timeline');
+const { getTopicContext } = require('../engine/topics');
 
 function stateIcon(status) {
   return ({ thinking: '\uD83E\uDDE0', waiting_question: '\u2753', waiting_tool: '\uD83D\uDEE0\uFE0F', waiting_approval: '\u26A0\uFE0F', idle: '\u2705', ready: '\u26AA' })[status] || '\u26AA';
@@ -61,7 +62,11 @@ async function getDashboardSnapshot(config) {
 async function showAgents(bot, chatId, config, options = {}) {
   const snapshot = await getDashboardSnapshot(config);
   if (snapshot.error) return bot.sendMessage(chatId, `Antigravity connection error: ${snapshot.error}`, options);
-  const view = buildAgentsView(snapshot.navigation, snapshot.state);
+  const context = getTopicContext(options.message_thread_id);
+  let navigation = snapshot.navigation;
+  if (context?.type === 'project') navigation = { ...navigation, conversations: navigation.conversations.filter((item) => item.projectName === context.projectName) };
+  else if (context?.type === 'standalone') navigation = { ...navigation, conversations: navigation.conversations.filter((item) => item.scope === 'standalone') };
+  const view = buildAgentsView(navigation, snapshot.state);
   return bot.sendMessage(chatId, view.text, { parse_mode: 'Markdown', reply_markup: { inline_keyboard: view.keyboard }, ...options });
 }
 

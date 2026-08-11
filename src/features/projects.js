@@ -4,7 +4,7 @@
 const { withPage } = require('../engine/cdp');
 const { discoverNavigation, openConversation, openProject, openConversationHistory, startNewConversation: openNewConversation } = require('../engine/navigation');
 const { setInteraction, getInteraction } = require('../engine/interaction-registry');
-const { getTopicContext, setActiveConversation } = require('../engine/topics');
+const { getTopicContext, setActiveConversation, setPendingNewConversation } = require('../engine/topics');
 const { wait } = require('../engine/actions');
 
 function registerNavigation(navigation) {
@@ -82,6 +82,7 @@ async function handleProjectCallback(bot, query, config) {
     });
     const ok = !result?.error && result?.ok === true;
     if (ok && threadId && result.selected) setActiveConversation(threadId, result.selected);
+    else if (ok && threadId) setPendingNewConversation(threadId, true);
     await bot.answerCallbackQuery(query.id, { text: ok ? 'New conversation opened.' : 'New conversation could not be opened.' });
     return;
   }
@@ -138,7 +139,8 @@ async function startNewConversation(bot, msgOrChatId, config) {
   });
   const ok = !result?.error && result?.ok === true;
   if (ok && threadId && result.selected) setActiveConversation(threadId, result.selected);
-  await bot.sendMessage(msg.chat.id, ok ? 'New Antigravity conversation opened and selected.' : `New conversation failed: ${result?.error || result?.code || 'unknown error'}`, { message_thread_id: threadId });
+  else if (ok && threadId) setPendingNewConversation(threadId, true);
+  await bot.sendMessage(msg.chat.id, ok ? (result.selected ? 'New Antigravity conversation opened and selected.' : 'New Antigravity conversation opened. Send the first message to create and bind it.') : `New conversation failed: ${result?.error || result?.code || 'unknown error'}`, { message_thread_id: threadId });
   return ok;
 }
 
