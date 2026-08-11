@@ -1,4 +1,4 @@
-﻿// src/engine/navigation.js
+// src/engine/navigation.js
 // Discovers and activates Antigravity projects and conversations using stable sidebar metadata instead of truncated titles.
 
 const crypto = require('crypto');
@@ -21,6 +21,11 @@ async function discoverNavigation(page) {
 
     const explicitProjects = Array.from(sidebar.querySelectorAll('[data-testid*="project-row"], [data-testid="project-row-sidebar"], [aria-label^="Project:"]'));
     let projectNodes = explicitProjects;
+    if (!projectNodes.length) {
+      projectNodes = Array.from(sidebar.querySelectorAll('button')).filter((node) =>
+        String(node.className || '').includes('group/headerbtn') && clean(node.innerText || node.textContent).length > 0
+      );
+    }
     if (!projectNodes.length) {
       const headers = Array.from(sidebar.querySelectorAll('[data-testid="section-header"]'));
       const projectHeader = headers.find((node) => clean(node.textContent).toLowerCase() === 'projects');
