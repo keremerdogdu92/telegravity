@@ -1,40 +1,36 @@
-const { getApprovalButtons } = require('../engine/scrapers');
-const { clickButtonByIndex } = require('../engine/actions');
+// src/features/approvals.js
+// Handles approval discovery with stable DOM interaction identities while preserving the existing auto-approve selection policy.
+
+const { discoverApprovals, activateApproval } = require('../engine/interactions');
 
 async function checkAndHandleApprovals(page, bot, chatId, config) {
   try {
-    const buttonsInfo = await getApprovalButtons(page);
+    const buttons = await discoverApprovals(page);
+    if (!buttons.length) return false;
 
-    if (buttonsInfo && buttonsInfo.length > 0) {
-      if (config.autoApprove) {
-        const approvedBtn = buttonsInfo.find(b =>
-          b.text.toLowerCase().includes('project') ||
-          b.text.toLowerCase().includes('allow') ||
-          b.text.toLowerCase().includes('proceed') ||
-          b.text.toLowerCase().includes('yes')
-        ) || buttonsInfo[0];
-
-        await clickButtonByIndex(page, approvedBtn.idx);
-        bot.sendMessage(chatId, `⚡ **Otomatik Onay Verildi:** \`${approvedBtn.text}\``, { parse_mode: 'Markdown' });
-        return true;
-      } else {
-        const inlineKeyboard = buttonsInfo.map(b => [{
-          text: `🔘 ${b.text}`,
-          callback_data: `approve_${b.idx}`
-        }]);
-
-        bot.sendMessage(chatId, '⚠️ **Antigravity Onay Bekliyor!**\nLütfen Telegram üzerinden bir seçim yapın:', {
-          reply_markup: { inline_keyboard: inlineKeyboard }
-        });
-        return true;
-      }
+    if (config.autoApprove) {
+      const preferred = buttons.find((item) => {
+        const text = item.text.toLowerCase();
+        return text.includes('project') || text.includes('allow') || text.includes('proceed') || text.includes('yes');
+      }) || buttons[0];
+      const result = await activateApproval(page, preferred.id);
+      if (!result?.ok) return false;
+      await bot.sendMessage(chatId, `\u26A1 Auto-approved: ${preferred.text}`);
+      return true;
     }
-  } catch (err) {
-    console.error('Approval check error:', err);
+
+    const inlineKeyboard = buttons.map((item) => [{
+      text: `Approve: ${item.text}`,
+      callback_data: `approval:${item.id}`
+    }]);
+    await bot.sendMessage(chatId, '\u26A0\uFE0F Antigravity is waiting for approval. Choose an action:', {
+      reply_markup: { inline_keyboard: inlineKeyboard }
+    });
+    return true;
+  } catch (error) {
+    console.error('Approval check error:', error);
+    return false;
   }
-  return false;
 }
 
-module.exports = {
-  checkAndHandleApprovals
-};
+module.exports = { checkAndHandleApprovals };

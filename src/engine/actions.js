@@ -18,38 +18,36 @@ async function typeAndSend(page, text) {
   }
 
   try {
+    if (typeof page.bringToFront === 'function') await page.bringToFront();
     await page.waitForSelector(selectors.CHAT_INPUT, { timeout: 5000, visible: true });
-    const focused = await page.evaluate((inputSelector) => {
+    const baselineUsers = await page.$$eval('[aria-label="User message"]', (nodes) => nodes.length);
+    const inputState = await page.evaluate((inputSelector) => {
       const input = document.querySelector(inputSelector);
-      if (!input) return false;
+      if (!input) return { focused: false, hasContent: false };
       input.click();
       input.focus();
-      return document.activeElement === input || input.contains(document.activeElement);
+      const text = (input.innerText || input.textContent || '').trim();
+      return { focused: document.activeElement === input || input.contains(document.activeElement), hasContent: text.length > 0 };
     }, selectors.CHAT_INPUT);
+    if (!inputState.focused) return { ok: false, code: 'CHAT_INPUT_NOT_FOCUSED', message: 'Antigravity message input could not be focused.' };
 
-    if (!focused) return { ok: false, code: 'CHAT_INPUT_NOT_FOCUSED', message: 'Antigravity message input could not be focused.' };
-
-    await page.keyboard.down('Control');
-    await page.keyboard.press('A');
-    await page.keyboard.up('Control');
-    await page.keyboard.press('Backspace');
+    if (inputState.hasContent) {
+      await page.keyboard.down('Control');
+      await page.keyboard.press('A');
+      await page.keyboard.up('Control');
+      await page.keyboard.press('Backspace');
+    }
     await insertNativeText(page, text);
-
-    await page.waitForFunction((sendSelector) => {
-      const button = document.querySelector(sendSelector);
-      return Boolean(button && !button.disabled && button.getAttribute('aria-disabled') !== 'true');
-    }, { timeout: 3000 }, selectors.SEND_BUTTON);
-
-    const sent = await page.evaluate((sendSelector) => {
-      const button = document.querySelector(sendSelector);
-      if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true') return false;
-      button.click();
-      return true;
-    }, selectors.SEND_BUTTON);
-
-    return sent
-      ? { ok: true, action: 'send-message' }
-      : { ok: false, code: 'SEND_BUTTON_NOT_AVAILABLE', message: 'Antigravity send button was not available.' };
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const client = await page.createCDPSession();
+    try {
+      await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+      await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+    } finally {
+      await client.detach().catch(() => {});
+    }
+    await page.waitForFunction((previousCount) => document.querySelectorAll('[aria-label="User message"]').length > previousCount, { timeout: 5000 }, baselineUsers);
+    return { ok: true, action: 'send-message', verified: true };
   } catch (error) {
     return { ok: false, code: 'SEND_MESSAGE_FAILED', message: error?.message || String(error) };
   }
