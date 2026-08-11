@@ -59,7 +59,8 @@ async function runPromptLifecycle(bot, context, config, text, deps = {}) {
         await messageTracker.upsert(bot, chatId, statusKey, liveText, statusOptions).catch(() => {});
       }
     }
-    if (hasNewAssistant && !state.active && state.latestAssistant?.text) finish({ ok: true, state, text: state.latestAssistant.text, visibleThought });
+    const waitingForInput = ['waiting_tool', 'waiting_question', 'waiting_approval'].includes(state.status);
+    if (hasNewAssistant && !state.active && !waitingForInput && state.latestAssistant?.text) finish({ ok: true, state, text: state.latestAssistant.text, visibleThought });
   });
 
   try {

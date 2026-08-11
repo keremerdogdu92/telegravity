@@ -87,4 +87,23 @@ function questionId(question, options) {
   return shortId('question', options.length, `${question}|${options.map((item) => item.text).join('|')}`);
 }
 
-module.exports = { discoverApprovals, activateApproval, activateQuestionAction, questionId };
+function toolRequestId(command, title = '') {
+  return shortId('tool', 0, `${title}|${command}`);
+}
+
+async function activateToolAction(page, interaction, action) {
+  if (!page || !interaction) return { ok: false, code: 'STALE_TOOL_REQUEST' };
+  return page.evaluate(({ expectedCommand, actionName }) => {
+    const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+    const host = Array.from(document.querySelectorAll('div')).find((node) => typeof node.className === 'string' && node.className.includes('group/run-command'));
+    const currentCommand = clean(host?.querySelector('pre')?.innerText || host?.querySelector('pre')?.textContent);
+    if (!host || !currentCommand || !currentCommand.includes(expectedCommand)) return { ok: false, code: 'STALE_TOOL_REQUEST' };
+    const selector = actionName === 'run' ? '[data-testid="interaction-continue-button"]' : '[data-testid="interaction-skip-button"]';
+    const button = document.querySelector(selector);
+    if (!button) return { ok: false, code: 'TOOL_ACTION_NOT_FOUND' };
+    button.click();
+    return { ok: true, action: actionName, command: currentCommand };
+  }, { expectedCommand: interaction.command, actionName: action });
+}
+
+module.exports = { discoverApprovals, activateApproval, activateQuestionAction, activateToolAction, questionId, toolRequestId };

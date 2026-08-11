@@ -1,0 +1,30 @@
+// src/engine/capabilities.js
+// Detects which Antigravity DOM capabilities are available in the current build without reading project/source contents.
+
+async function detectCapabilities(page) {
+  if (!page) return { connected: false };
+  return page.evaluate(() => {
+    const exists = (selector) => Boolean(document.querySelector(selector));
+    const count = (selector) => document.querySelectorAll(selector).length;
+    const testIds = Array.from(document.querySelectorAll('[data-testid]')).map((node) => node.getAttribute('data-testid') || '');
+    const classes = Array.from(document.querySelectorAll('[class]')).map((node) => typeof node.className === 'string' ? node.className : '');
+    const marker = (pattern) => testIds.some((id) => pattern.test(id)) || classes.some((value) => pattern.test(value));
+    return {
+      connected: true,
+      composer: exists('[aria-label="Message input"][contenteditable="true"]'),
+      sendControl: exists('[data-testid="send-button"], button[aria-label="Send message"]'),
+      conversationView: exists('[data-testid="conversation-view"]'),
+      conversationIds: count('[data-testid="conversation-row-sidebar"][data-cascade-id]'),
+      projectSection: Array.from(document.querySelectorAll('[data-testid="section-header"]')).some((node) => (node.textContent || '').trim().toLowerCase() === 'projects'),
+      liveActivity: exists('[data-testid="agent-loading"]'),
+      thoughtUi: Array.from(document.querySelectorAll('[aria-label="Agent response"] button')).some((button) => /^(thinking|thought for)/i.test((button.textContent || '').trim())),
+      approvalUi: marker(/approval|approve|allow|permission/i),
+      questionUi: count('[role="dialog"] input[type="radio"], [role="dialog"] input[type="checkbox"]') > 0,
+      toolUi: marker(/tool[-_ ]?call|tool-call|agent-tool/i),
+      terminalUi: marker(/terminal|command[-_ ]?run|run-command/i),
+      planUi: marker(/plan|todo|task-step/i)
+    };
+  });
+}
+
+module.exports = { detectCapabilities };

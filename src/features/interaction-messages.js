@@ -36,6 +36,19 @@ class InteractionMessageTracker {
       }
     }
 
+    const toolRequest = state.toolRequest;
+    if (toolRequest && !this.sent.has(`tool:${toolRequest.id}`)) {
+      this.sent.add(`tool:${toolRequest.id}`);
+      setInteraction(toolRequest.id, { type: 'tool', ...toolRequest });
+      const buttons = [];
+      if (toolRequest.canRun) buttons.push({ text: 'Run', callback_data: `tool:${toolRequest.id}:run` });
+      if (toolRequest.canSkip) buttons.push({ text: 'Skip', callback_data: `tool:${toolRequest.id}:skip` });
+      await bot.sendMessage(chatId, `\uD83D\uDEE0\uFE0F ${toolRequest.title}\n\n${toolRequest.command}`, {
+        message_thread_id: messageThreadId,
+        reply_markup: { inline_keyboard: [buttons] }
+      });
+    }
+
     const question = state.question;
     if (!question || this.sent.has(`question:${question.id}`)) return;
     this.sent.add(`question:${question.id}`);

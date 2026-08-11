@@ -2,7 +2,7 @@ const { handleProjectCallback } = require('../features/projects');
 const { changeModel } = require('../features/models');
 const { viewArtifact, proceedArtifact } = require('../features/artifacts');
 const { clickButtonByIndex } = require('../engine/actions');
-const { activateApproval, activateQuestionAction } = require('../engine/interactions');
+const { activateApproval, activateQuestionAction, activateToolAction } = require('../engine/interactions');
 const { getInteraction, deleteInteraction } = require('../engine/interaction-registry');
 const { withPage } = require('../engine/cdp');
 
@@ -26,6 +26,26 @@ function registerCallbacks(bot, config) {
       await bot.answerCallbackQuery(query.id, { text: ok ? 'Approval sent to Antigravity.' : 'Approval is stale or no longer available.' });
       if (ok) {
         await bot.editMessageText('Approval sent to Antigravity.', { chat_id: chatId, message_id: query.message.message_id }).catch(() => {});
+      }
+      return;
+    }
+
+    // Tool requests are separate from auto-approve and require an explicit Telegram Run/Skip action.
+    if (data.startsWith('tool:')) {
+      const parts = data.split(':');
+      const toolId = parts[1];
+      const action = parts[2];
+      const interaction = getInteraction(toolId);
+      if (!interaction || interaction.type !== 'tool') {
+        await bot.answerCallbackQuery(query.id, { text: 'This tool request is stale.' });
+        return;
+      }
+      const res = await withPage(config, async (page) => activateToolAction(page, interaction, action));
+      const ok = !res?.error && res?.ok === true;
+      await bot.answerCallbackQuery(query.id, { text: ok ? `${action === 'run' ? 'Run' : 'Skip'} sent to Antigravity.` : 'Tool request changed or expired.' });
+      if (ok) {
+        deleteInteraction(toolId);
+        await bot.editMessageText(action === 'run' ? 'Command approved for execution.' : 'Command skipped.', { chat_id: chatId, message_id: query.message.message_id }).catch(() => {});
       }
       return;
     }

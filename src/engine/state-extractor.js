@@ -1,20 +1,21 @@
 // src/engine/state-extractor.js
 // Extracts normalized visible Antigravity conversation state, activity, approvals, and interactive questions.
 
-const { questionId } = require('./interactions');
+const { questionId, toolRequestId } = require('./interactions');
 
 function normalizeExtractedState(raw = {}) {
   const messages = Array.isArray(raw.messages) ? raw.messages : [];
   const active = Boolean(raw.active);
   const latestAssistant = [...messages].reverse().find((message) => message.role === 'assistant') || null;
   return {
-    status: raw.question ? 'waiting_question' : raw.approvals?.length ? 'waiting_approval' : active ? 'thinking' : latestAssistant ? 'idle' : 'ready',
+    status: raw.question ? 'waiting_question' : raw.toolRequest ? 'waiting_tool' : raw.approvals?.length ? 'waiting_approval' : active ? 'thinking' : latestAssistant ? 'idle' : 'ready',
     active,
     activityText: raw.activityText || (active ? 'Working' : null),
     messages,
     latestAssistant,
     approvals: Array.isArray(raw.approvals) ? raw.approvals : [],
     question: raw.question || null,
+    toolRequest: raw.toolRequest || null,
     capturedAt: Date.now()
   };
 }
@@ -70,13 +71,24 @@ async function extractAgentState(page) {
       }
     }
 
+    const runHost = Array.from(document.querySelectorAll('div')).find((node) => typeof node.className === 'string' && node.className.includes('group/run-command'));
+    const continueButton = document.querySelector('[data-testid="interaction-continue-button"]');
+    const skipButton = document.querySelector('[data-testid="interaction-skip-button"]');
+    let toolRequest = null;
+    if (runHost && (continueButton || skipButton)) {
+      const command = clean(runHost.querySelector('pre')?.innerText || runHost.querySelector('pre')?.textContent);
+      const titleButton = Array.from(document.querySelectorAll('button')).find((button) => /^Run\s+.+\?$/i.test(clean(button.innerText || button.textContent)));
+      toolRequest = { title: clean(titleButton?.innerText || titleButton?.textContent) || 'Run command?', command, canRun: Boolean(continueButton), canSkip: Boolean(skipButton) };
+    }
+
     const loading = document.querySelector('[data-testid="agent-loading"]');
     const latestAssistant = [...messages].reverse().find((message) => message.role === 'assistant');
     const thoughtLive = Boolean(latestAssistant?.thought?.live);
     const activityText = clean(loading?.innerText || loading?.textContent) || (thoughtLive ? latestAssistant.thought.header : null);
-    return { active: Boolean(loading) || thoughtLive, activityText, messages, approvals, question };
+    return { active: Boolean(loading) || thoughtLive, activityText, messages, approvals, question, toolRequest };
   });
   if (raw.question) raw.question.id = questionId(raw.question.title, raw.question.options);
+  if (raw.toolRequest) raw.toolRequest.id = toolRequestId(raw.toolRequest.command, raw.toolRequest.title);
   return normalizeExtractedState(raw);
 }
 
