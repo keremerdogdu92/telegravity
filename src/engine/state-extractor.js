@@ -32,15 +32,18 @@ async function extractAgentState(page) {
       const index = role === 'user' ? userIndex++ : assistantIndex++;
       const rawText = (node.innerText || node.textContent || '').replace(/\u00a0/g, ' ').trim();
       if (role === 'user') return { id: `user:${index}`, role, text: rawText, thought: null };
-      const thoughtButton = Array.from(node.querySelectorAll('button')).find((button) => /^(thinking(?:\.*)?|thought for\s+\d+(?:\.\d+)?s)$/i.test(clean(button.innerText || button.textContent)));
-      if (!thoughtButton) return { id: `assistant:${index}`, role, text: rawText, rawText, thought: null };
+      const buttons = Array.from(node.querySelectorAll('button'));
+      const thoughtButton = buttons.find((button) => /^(thinking(?:\.*)?|thought for\s+\d+(?:\.\d+)?s)$/i.test(clean(button.innerText || button.textContent)));
+      const workedButton = buttons.find((button) => /^worked for\s+.+$/i.test(clean(button.innerText || button.textContent)));
+      const worked = workedButton ? clean(workedButton.innerText || workedButton.textContent) : null;
+      if (!thoughtButton) return { id: `assistant:${index}`, role, text: rawText, rawText, thought: null, worked };
       const header = clean(thoughtButton.innerText || thoughtButton.textContent);
       const live = /^thinking/i.test(header);
       const content = thoughtButton.parentElement?.nextElementSibling;
       const contentText = (content?.innerText || content?.textContent || '').replace(/\u00a0/g, ' ').trim();
       return live
-        ? { id: `assistant:${index}`, role, text: '', rawText, thought: { header, text: contentText || null, live: true } }
-        : { id: `assistant:${index}`, role, text: contentText || rawText.replace(/^Thought for\s+\d+(?:\.\d+)?s\s*/i, '').trim(), rawText, thought: { header, text: null, live: false } };
+        ? { id: `assistant:${index}`, role, text: '', rawText, thought: { header, text: contentText || null, live: true }, worked }
+        : { id: `assistant:${index}`, role, text: contentText || rawText.replace(/^Thought for\s+\d+(?:\.\d+)?s\s*/i, '').replace(/^Worked for\s+[^\n]+\s*/i, '').trim(), rawText, thought: { header, text: null, live: false }, worked };
     });
 
     const approvalKeywords = ['allow', 'yes', 'proceed', 'approve', 'deny', 'reject', 'always'];

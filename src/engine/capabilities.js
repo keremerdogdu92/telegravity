@@ -22,6 +22,7 @@ async function detectCapabilities(page) {
       questionUi: count('[role="dialog"] input[type="radio"], [role="dialog"] input[type="checkbox"]') > 0,
       toolUi: marker(/tool[-_ ]?call|tool-call|agent-tool/i),
       terminalUi: marker(/terminal|command[-_ ]?run|run-command/i),
+      fileEditUi: marker(/file[-_ ]?edit|edit[-_ ]?file|file[-_ ]?change|diff[-_ ]?block|apply[-_ ]?patch/i),
       planUi: marker(/plan|todo|task-step/i)
     };
   });
