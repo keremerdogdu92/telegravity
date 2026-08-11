@@ -1,14 +1,18 @@
-const { listProjects, startNewConversation } = require('../features/projects');
+const { listProjects, listTopicConversations, startNewConversation } = require('../features/projects');
 const { takeScreenshot } = require('../features/screenshots');
 const { showModelSelector } = require('../features/models');
 const { showArtifactList } = require('../features/artifacts');
 const { withPage } = require('../engine/cdp');
 const { isAuthorized } = require('./middleware');
 const { showAgents, showInbox } = require('../features/dashboard');
+const { discoverNavigation } = require('../engine/navigation');
+const { syncWorkspaceTopics } = require('../engine/topics');
 
 function registerCommands(bot, config) {
   bot.setMyCommands([
-    { command: 'projects', description: '📂 Projeler (Fisora, Medikal vb.) ve alt sohbetler' },
+    { command: 'projects', description: '📂 Projeler ve sohbetler' },
+    { command: 'conversations', description: '💬 Bu topic icindeki sohbetler' },
+    { command: 'topics', description: '🧵 Telegram topiclerini projelerle senkronla' },
     { command: 'new', description: '✨ Seçili projede yeni sohbet başlat' },
     { command: 'screen', description: '📸 Antigravity masaüstü anlık ekran görüntüsü' },
     { command: 'artifacts', description: '📄 Planlar ve artifactler' },
@@ -56,7 +60,22 @@ function registerCommands(bot, config) {
 
   bot.onText(/\/new/, (msg) => {
     if (!isAuthorized(msg.from.id, config)) return;
-    startNewConversation(bot, msg.chat.id, config);
+    startNewConversation(bot, msg, config);
+  });
+
+  bot.onText(/\/topics/, async (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
+    if (!config.telegramForumChatId) {
+      await bot.sendMessage(msg.chat.id, 'TELEGRAM_FORUM_CHAT_ID is not configured.', { message_thread_id: msg.message_thread_id });
+      return;
+    }
+    const navigation = await withPage(config, async (page) => discoverNavigation(page));
+    if (navigation?.error) {
+      await bot.sendMessage(msg.chat.id, 'Topic sync failed: ' + navigation.error, { message_thread_id: msg.message_thread_id });
+      return;
+    }
+    await syncWorkspaceTopics(bot, config, navigation);
+    await bot.sendMessage(msg.chat.id, 'Topics synced: ' + navigation.projects.length + ' project topic(s) + 1 Standalone topic.', { message_thread_id: msg.message_thread_id });
   });
 
   bot.onText(/\/screen|\/Screen/, (msg) => {

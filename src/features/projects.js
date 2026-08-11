@@ -1,42 +1,86 @@
-// src/features/projects.js
-// Presents dynamic Antigravity projects/conversations and navigates using stable IDs instead of truncated titles.
+﻿// src/features/projects.js
+// Presents workspace-aware project/conversation navigation with stable IDs and Telegram topic context.
 
 const { withPage } = require('../engine/cdp');
-const { discoverNavigation, openConversation, openProject, startNewConversation: openNewConversation } = require('../engine/navigation');
+const { discoverNavigation, openConversation, openProject, openConversationHistory, startNewConversation: openNewConversation } = require('../engine/navigation');
 const { setInteraction, getInteraction } = require('../engine/interaction-registry');
+const { getTopicContext, setActiveConversation } = require('../engine/topics');
+const { wait } = require('../engine/actions');
 
 function registerNavigation(navigation) {
-  for (const project of navigation.projects) setInteraction(project.id, { type: 'project', ...project });
-  for (const conversation of navigation.conversations) setInteraction(conversation.id, { type: 'conversation', ...conversation });
+  for (const project of navigation.projects || []) setInteraction(project.id, { type: 'project', ...project });
+  for (const conversation of navigation.conversations || []) setInteraction(conversation.id, { type: 'conversation', ...conversation });
 }
 
-async function listProjects(bot, chatId, config) {
+async function listProjects(bot, chatId, config, options = {}) {
   const navigation = await withPage(config, async (page) => discoverNavigation(page));
-  if (navigation?.error) {
-    await bot.sendMessage(chatId, `Connection unavailable: ${navigation.error}`);
-    return;
-  }
+  if (navigation?.error) return bot.sendMessage(chatId, `Connection unavailable: ${navigation.error}`, options);
   registerNavigation(navigation);
   const keyboard = [];
-  for (const project of navigation.projects) {
-    keyboard.push([{ text: `Project: ${project.name}`, callback_data: `nav:project:${project.id}` }]);
-  }
-  for (const conversation of navigation.conversations) {
-    keyboard.push([{ text: `${conversation.selected ? 'Active: ' : ''}${conversation.title}`, callback_data: `nav:conversation:${conversation.id}` }]);
-  }
-  keyboard.push([{ text: 'New Conversation', callback_data: 'nav:new' }]);
-  const summary = navigation.projects.length
-    ? `${navigation.projects.length} project(s), ${navigation.conversations.length} conversation(s)`
-    : `${navigation.conversations.length} conversation(s) in the current workspace`;
-  await bot.sendMessage(chatId, `Antigravity navigation\n${summary}`, { reply_markup: { inline_keyboard: keyboard } });
+  for (const project of navigation.projects || []) keyboard.push([{ text: `📁 ${project.name}`, callback_data: `nav:project:${project.id}` }]);
+  for (const conversation of navigation.conversations || []) keyboard.push([{ text: `${conversation.selected ? '✅ ' : ''}${conversation.title}`, callback_data: `nav:conversation:${conversation.id}` }]);
+  keyboard.push([{ text: '➕ New Conversation', callback_data: 'nav:new' }]);
+  return bot.sendMessage(chatId, `Antigravity workspace\n${navigation.projects.length} project(s), ${navigation.conversations.length} visible conversation(s)`, { ...options, reply_markup: { inline_keyboard: keyboard } });
 }
 
+async function discoverForTopic(config, context) {
+  return withPage(config, async (page) => {
+    if (context?.type === 'project') {
+      const opened = await openProject(page, context.projectName);
+      if (!opened?.ok) return opened;
+      await wait(250);
+    } else if (context?.type === 'standalone') {
+      const opened = await openConversationHistory(page);
+      if (!opened?.ok) return opened;
+      await wait(250);
+    }
+    return discoverNavigation(page);
+  });
+}
+
+async function listTopicConversations(bot, msg, config) {
+  const chatId = msg.chat.id;
+  const threadId = msg.message_thread_id;
+  const context = getTopicContext(threadId);
+  if (!context) return listProjects(bot, chatId, config, { message_thread_id: threadId });
+  const navigation = await discoverForTopic(config, context);
+  if (navigation?.error || navigation?.ok === false) {
+    return bot.sendMessage(chatId, `Conversation list unavailable: ${navigation?.error || navigation?.code || 'unknown error'}`, { message_thread_id: threadId });
+  }
+  registerNavigation(navigation);
+  const keyboard = (navigation.conversations || []).map((conversation) => [{
+    text: `${context.activeConversationId === conversation.id ? '✅ ' : ''}${conversation.title}`,
+    callback_data: `nav:conversation:${conversation.id}`
+  }]);
+  keyboard.push([{ text: '➕ New Conversation', callback_data: 'nav:new' }]);
+  const label = context.type === 'project' ? `📁 ${context.projectName}` : '💬 Standalone';
+  return bot.sendMessage(chatId, `${label}\nChoose the active conversation for this topic.`, { message_thread_id: threadId, reply_markup: { inline_keyboard: keyboard } });
+}
 async function handleProjectCallback(bot, query, config) {
   const chatId = query.message.chat.id;
+  const threadId = query.message.message_thread_id;
   const data = query.data;
   if (data === 'nav:new') {
-    const result = await withPage(config, async (page) => openNewConversation(page));
+    const context = getTopicContext(threadId);
+    const result = await withPage(config, async (page) => {
+      if (context?.type === 'project') {
+        const projectResult = await openProject(page, context.projectName);
+        if (!projectResult?.ok) return projectResult;
+        await wait(200);
+      } else if (context?.type === 'standalone') {
+        const historyResult = await openConversationHistory(page);
+        if (!historyResult?.ok) return historyResult;
+        await wait(200);
+      }
+      const created = await openNewConversation(page);
+      if (!created?.ok) return created;
+      await wait(300);
+      const nav = await discoverNavigation(page);
+      const selected = nav.conversations.find((item) => item.selected) || null;
+      return { ok: true, selected };
+    });
     const ok = !result?.error && result?.ok === true;
+    if (ok && threadId && result.selected) setActiveConversation(threadId, result.selected);
     await bot.answerCallbackQuery(query.id, { text: ok ? 'New conversation opened.' : 'New conversation could not be opened.' });
     return;
   }
@@ -45,12 +89,13 @@ async function handleProjectCallback(bot, query, config) {
     const id = data.slice('nav:conversation:'.length);
     const interaction = getInteraction(id);
     if (!interaction || interaction.type !== 'conversation') {
-      await bot.answerCallbackQuery(query.id, { text: 'Conversation entry expired. Run /projects again.' });
+      await bot.answerCallbackQuery(query.id, { text: 'Conversation entry expired. Run /conversations again.' });
       return;
     }
     const result = await withPage(config, async (page) => openConversation(page, interaction.id));
     const ok = !result?.error && result?.ok === true;
-    await bot.answerCallbackQuery(query.id, { text: ok ? `Opened: ${interaction.title}` : 'Conversation was not found.' });
+    if (ok && threadId) setActiveConversation(threadId, interaction);
+    await bot.answerCallbackQuery(query.id, { text: ok ? `Active: ${interaction.title}` : 'Conversation was not found.' });
     if (ok) await bot.editMessageText(`Active conversation: ${interaction.title}`, { chat_id: chatId, message_id: query.message.message_id }).catch(() => {});
     return;
   }
@@ -58,30 +103,42 @@ async function handleProjectCallback(bot, query, config) {
   if (data.startsWith('nav:project:')) {
     const id = data.slice('nav:project:'.length);
     const interaction = getInteraction(id);
-    if (!interaction || interaction.type !== 'project') {
-      await bot.answerCallbackQuery(query.id, { text: 'Project entry expired. Run /projects again.' });
-      return;
-    }
+    if (!interaction || interaction.type !== 'project') return bot.answerCallbackQuery(query.id, { text: 'Project entry expired. Run /projects again.' });
     const result = await withPage(config, async (page) => openProject(page, interaction.name));
     const ok = !result?.error && result?.ok === true;
     await bot.answerCallbackQuery(query.id, { text: ok ? `Opened project: ${interaction.name}` : 'Project was not found.' });
     return;
   }
 
-  // Legacy callbacks are intentionally rejected instead of guessing by truncated titles.
   if (data.startsWith('open_proj_') || data.startsWith('click_thread_') || data.startsWith('new_chat_in_')) {
     await bot.answerCallbackQuery(query.id, { text: 'This navigation card is outdated. Run /projects again.' });
   }
 }
 
-async function startNewConversation(bot, chatId, config) {
-  const result = await withPage(config, async (page) => openNewConversation(page));
-  if (result?.error || result?.ok !== true) {
-    await bot.sendMessage(chatId, `New conversation could not be opened: ${result?.error || result?.code || 'unknown error'}`);
-    return false;
-  }
-  await bot.sendMessage(chatId, 'New Antigravity conversation opened.');
-  return true;
+async function startNewConversation(bot, msgOrChatId, config) {
+  const msg = typeof msgOrChatId === 'object' ? msgOrChatId : { chat: { id: msgOrChatId } };
+  const threadId = msg.message_thread_id;
+  const context = getTopicContext(threadId);
+  const result = await withPage(config, async (page) => {
+    if (context?.type === 'project') {
+      const opened = await openProject(page, context.projectName);
+      if (!opened?.ok) return opened;
+      await wait(200);
+    } else if (context?.type === 'standalone') {
+      const opened = await openConversationHistory(page);
+      if (!opened?.ok) return opened;
+      await wait(200);
+    }
+    const created = await openNewConversation(page);
+    if (!created?.ok) return created;
+    await wait(300);
+    const nav = await discoverNavigation(page);
+    return { ok: true, selected: nav.conversations.find((item) => item.selected) || null };
+  });
+  const ok = !result?.error && result?.ok === true;
+  if (ok && threadId && result.selected) setActiveConversation(threadId, result.selected);
+  await bot.sendMessage(msg.chat.id, ok ? 'New Antigravity conversation opened and selected.' : `New conversation failed: ${result?.error || result?.code || 'unknown error'}`, { message_thread_id: threadId });
+  return ok;
 }
 
-module.exports = { listProjects, handleProjectCallback, startNewConversation, registerNavigation };
+module.exports = { listProjects, listTopicConversations, handleProjectCallback, startNewConversation, registerNavigation, discoverForTopic };

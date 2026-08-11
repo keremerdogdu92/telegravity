@@ -1,45 +1,31 @@
-import { describe, it, expect, vi } from 'vitest';
-import { syncProjectTopics, getProjectForTopic } from '../src/engine/topics.js';
+﻿import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { syncWorkspaceTopics, getTopicContext, setActiveConversation, getTopicForProject, getStandaloneTopic, topicMap, keyToTopicMap } from '../src/engine/topics.js';
 
-describe('Telegram Forum Topics Engine', () => {
-  it('should create forum topics for projects if not already created', async () => {
-    const mockBot = {
-      createForumTopic: vi.fn().mockResolvedValue({ message_thread_id: 999 })
-    };
+beforeEach(() => { topicMap.clear(); keyToTopicMap.clear(); });
 
-    const mockConfig = {
-      telegramForumChatId: '-100123456789'
-    };
-
-    const mockProjects = [
-      { name: 'Fisora' },
-      { name: 'Medikal-Production' }
-    ];
-
-    const topicMap = await syncProjectTopics(mockBot, mockConfig, mockProjects);
-
-    expect(mockBot.createForumTopic).toHaveBeenCalledTimes(2);
-    expect(getProjectForTopic(999)).toBeDefined();
+describe('Telegram workspace topics', () => {
+  it('creates one topic per project plus one shared standalone topic', async () => {
+    const bot = { createForumTopic: vi.fn()
+      .mockResolvedValueOnce({ message_thread_id: 101 })
+      .mockResolvedValueOnce({ message_thread_id: 102 })
+      .mockResolvedValueOnce({ message_thread_id: 199 }) };
+    await syncWorkspaceTopics(bot, { telegramForumChatId: '-1001' }, { projects: [{ name: 'Fisora' }, { name: 'Mangonur' }] });
+    expect(bot.createForumTopic).toHaveBeenCalledTimes(3);
+    expect(getTopicForProject('Fisora')).toBe('101');
+    expect(getStandaloneTopic()).toBe('199');
   });
 
-  it('should return undefined when telegramForumChatId is missing', async () => {
-    const { syncProjectTopics } = await import('../src/engine/topics.js');
-    const mockBot = { createForumTopic: vi.fn() };
-    const mockConfig = { telegramForumChatId: '' };
-
-    await syncProjectTopics(mockBot, mockConfig, [{ name: 'ProjectX' }]);
-    expect(mockBot.createForumTopic).not.toHaveBeenCalled();
+  it('stores the active conversation inside a topic context', () => {
+    topicMap.set('55', { threadId: '55', key: 'project:Fisora', type: 'project', projectName: 'Fisora' });
+    keyToTopicMap.set('project:Fisora', '55');
+    setActiveConversation('55', { id: 'abc', title: 'Auth refactor' });
+    expect(getTopicContext('55').activeConversationId).toBe('abc');
+    expect(getTopicContext('55').projectName).toBe('Fisora');
   });
 
-  it('should resolve topic thread id by project name using getTopicForProject', async () => {
-    const { syncProjectTopics, getTopicForProject } = await import('../src/engine/topics.js');
-    const mockBot = {
-      createForumTopic: vi.fn().mockResolvedValue({ message_thread_id: 888 })
-    };
-    const mockConfig = { telegramForumChatId: '-100999' };
-
-    await syncProjectTopics(mockBot, mockConfig, [{ name: 'AlphaProject' }]);
-    const threadId = getTopicForProject('AlphaProject');
-    expect(threadId).toBe(888);
+  it('does not create topics when forum chat is not configured', async () => {
+    const bot = { createForumTopic: vi.fn() };
+    await syncWorkspaceTopics(bot, {}, { projects: [{ name: 'Fisora' }] });
+    expect(bot.createForumTopic).not.toHaveBeenCalled();
   });
 });

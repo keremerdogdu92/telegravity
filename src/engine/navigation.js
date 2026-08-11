@@ -1,4 +1,4 @@
-// src/engine/navigation.js
+﻿// src/engine/navigation.js
 // Discovers and activates Antigravity projects and conversations using stable sidebar metadata instead of truncated titles.
 
 const crypto = require('crypto');
@@ -87,4 +87,17 @@ async function startNewConversation(page) {
   });
 }
 
-module.exports = { discoverNavigation, openConversation, openProject, startNewConversation };
+
+async function openConversationHistory(page) {
+  if (!page) return { ok: false, code: 'PAGE_UNAVAILABLE' };
+  return page.evaluate(() => {
+    const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+    const candidates = Array.from(document.querySelectorAll('button,a,[role="button"]'));
+    const target = candidates.find((node) => clean(node.innerText || node.textContent) === 'Conversation History');
+    if (!target) return { ok: false, code: 'CONVERSATION_HISTORY_NOT_FOUND' };
+    target.click();
+    return { ok: true, action: 'open-conversation-history' };
+  });
+}
+module.exports = { discoverNavigation, openConversation, openProject, startNewConversation, openConversationHistory };
+

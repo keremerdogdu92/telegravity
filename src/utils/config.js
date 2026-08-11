@@ -1,26 +1,20 @@
-const path = require('path');
+﻿const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../../.env') });
 
 function loadConfig() {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const allowedUserId = process.env.ALLOWED_USER_ID;
-
-  if (!token || token === 'BURAYA_TOKEN_GELECEK') {
-    throw new Error('TELEGRAM_BOT_TOKEN .env dosyasında tanımlı değil!');
-  }
-
-  if (!allowedUserId || allowedUserId === 'BURAYA_USER_ID_GELECEK') {
-    throw new Error('ALLOWED_USER_ID .env dosyasında tanımlı değil!');
-  }
-
+  if (!token || token === 'BURAYA_TOKEN_GELECEK') throw new Error('TELEGRAM_BOT_TOKEN is not configured in .env');
+  if (!allowedUserId || allowedUserId === 'BURAYA_USER_ID_GELECEK') throw new Error('ALLOWED_USER_ID is not configured in .env');
   return {
     token,
     allowedUserId: allowedUserId.toString(),
     autoApprove: process.env.AUTO_APPROVE === 'true',
-    cdpPort: process.env.CDP_PORT || '9222',
-    cdpHost: process.env.CDP_HOST || 'localhost',
+    cdpPort: process.env.CDP_PORT || '9333',
+    cdpHost: process.env.CDP_HOST || '127.0.0.1',
     lang: process.env.LANG || 'tr',
-    whisperApiKey: process.env.OPENAI_API_KEY || null
+    whisperApiKey: process.env.OPENAI_API_KEY || null,
+    telegramForumChatId: process.env.TELEGRAM_FORUM_CHAT_ID || null
   };
 }
 

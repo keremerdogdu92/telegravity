@@ -4,3 +4,5 @@ temp_*.oga
 temp_*.wav
 .env
 *.log
+
+.telegravity/
