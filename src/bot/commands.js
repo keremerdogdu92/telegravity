@@ -55,7 +55,12 @@ function registerCommands(bot, config) {
 
   bot.onText(/\/projects/, (msg) => {
     if (!isAuthorized(msg.from.id, config)) return;
-    listProjects(bot, msg.chat.id, config);
+    listProjects(bot, msg.chat.id, config, { message_thread_id: msg.message_thread_id });
+  });
+
+  bot.onText(/\/conversations/, async (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
+    await listTopicConversations(bot, msg, config);
   });
 
   bot.onText(/\/new/, (msg) => {
