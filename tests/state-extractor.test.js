@@ -1,4 +1,4 @@
-﻿// tests/state-extractor.test.js
+// tests/state-extractor.test.js
 // Validates the normalized agent-state contract used by streaming, activity tracking, and Telegram message synchronization.
 
 import { describe, it, expect } from 'vitest';
@@ -30,6 +30,17 @@ describe('Structured agent state', () => {
 
     expect(state.status).toBe('idle');
     expect(state.latestAssistant.text).toBe('Final answer');
+  });
+
+
+  it('prioritizes a pending interactive question over idle response state', () => {
+    const state = normalizeExtractedState({
+      active: false,
+      messages: [{ id: 'assistant:0', role: 'assistant', text: 'Waiting for user input' }],
+      question: { id: 'q1', title: 'Choose one', options: [{ index: 0, text: 'A' }], multi: false }
+    });
+    expect(state.status).toBe('waiting_question');
+    expect(state.question.title).toBe('Choose one');
   });
 
   it('returns ready when no conversation exists', () => {

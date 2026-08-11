@@ -49,6 +49,47 @@ async function activateApproval(page, interactionId) {
 
 async function activateQuestionAction(page, interaction, action, optionIndex = null) {
   if (!page || !interaction) return { ok: false, code: 'STALE_QUESTION' };
+
+  const modern = await page.evaluate(() => Boolean(document.querySelector('input[name^="ask-question-"]'))).catch(() => false);
+  if (modern) {
+    const result = await page.evaluate(({ expected, actionName, index }) => {
+      const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+      const inputs = Array.from(document.querySelectorAll('input[name^="ask-question-"]')).filter((input) => input.offsetParent !== null || input.closest('label')?.offsetParent !== null);
+      if (!inputs.length) return { ok: false, code: 'QUESTION_NOT_FOUND' };
+      const groupName = inputs[0].name;
+      const grouped = inputs.filter((input) => input.name === groupName);
+      const standard = grouped.filter((input) => input.value !== '__write_in__');
+      const labels = standard.map((input, inputIndex) => {
+        let text = clean((input.closest('label') || input.parentElement)?.innerText || (input.closest('label') || input.parentElement)?.textContent) || `Option ${inputIndex + 1}`;
+        return text.replace(/^\d+\s+/, '');
+      });
+      if (labels.join('|') !== expected.options.map((item) => item.text).join('|')) return { ok: false, code: 'STALE_QUESTION' };
+      if (actionName === 'single' || actionName === 'multi') {
+        if (!standard[index]) return { ok: false, code: 'OPTION_NOT_FOUND' };
+        standard[index].click();
+        return { ok: true, action: actionName, index, needsSubmit: actionName === 'single' };
+      }
+      if (actionName === 'submit') return { ok: true, action: 'submit', needsSubmit: true };
+      if (actionName === 'skip') {
+        const skip = document.querySelector('[data-testid="interaction-skip-button"]');
+        if (!skip) return { ok: false, code: 'SKIP_NOT_FOUND' };
+        skip.click();
+        return { ok: true, action: 'skip' };
+      }
+      return { ok: false, code: 'UNKNOWN_QUESTION_ACTION' };
+    }, { expected: interaction, actionName: action, index: optionIndex });
+
+    if (!result?.ok || !result.needsSubmit) return result;
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const submitted = await page.evaluate(() => {
+      const submit = document.querySelector('[data-testid="interaction-continue-button"]');
+      if (!submit || submit.disabled) return false;
+      submit.click();
+      return true;
+    }).catch(() => false);
+    return submitted ? { ok: true, action: action === 'single' ? 'single' : 'submit', index: optionIndex } : { ok: false, code: 'SUBMIT_NOT_READY' };
+  }
+
   return page.evaluate(({ expected, actionName, index }) => {
     const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
     const modal = Array.from(document.querySelectorAll('[role="dialog"], [class*="modal"], [class*="dialog"]')).filter((element) => element.offsetParent !== null).at(-1);

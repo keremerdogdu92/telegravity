@@ -58,19 +58,36 @@ async function extractAgentState(page) {
       return { id, text, index };
     });
 
-    const modal = Array.from(document.querySelectorAll('[role="dialog"], [class*="modal"], [class*="dialog"]')).filter((element) => element.offsetParent !== null).at(-1);
     let question = null;
-    if (modal) {
-      const radios = Array.from(modal.querySelectorAll('input[type="radio"]'));
-      const checkboxes = Array.from(modal.querySelectorAll('input[type="checkbox"]'));
-      const inputs = checkboxes.length ? checkboxes : radios;
-      if (inputs.length) {
-        const title = clean((modal.querySelector('h1,h2,h3,h4,[class*="title"],[class*="header"],p') || {}).textContent) || 'Antigravity question';
-        const options = inputs.map((input, index) => {
-          const label = input.closest('label') || input.parentElement;
-          return { index, text: clean(label?.innerText || label?.textContent) || `Option ${index + 1}`, selected: Boolean(input.checked) };
-        });
-        question = { title, options, multi: checkboxes.length > 0 };
+    const askInputs = Array.from(document.querySelectorAll('input[name^="ask-question-"]')).filter((input) => input.offsetParent !== null || input.closest('label')?.offsetParent !== null);
+    if (askInputs.length) {
+      const groupName = askInputs[0].name;
+      const grouped = askInputs.filter((input) => input.name === groupName);
+      const group = grouped[0].closest('[role="radiogroup"], [role="group"]') || grouped[0].parentElement;
+      const card = group?.parentElement || group;
+      const title = clean(card?.querySelector('p')?.innerText || card?.querySelector('p')?.textContent) || 'Antigravity question';
+      const standardInputs = grouped.filter((input) => input.value !== '__write_in__');
+      const options = standardInputs.map((input, index) => {
+        const label = input.closest('label') || input.parentElement;
+        let text = clean(label?.innerText || label?.textContent) || `Option ${index + 1}`;
+        text = text.replace(/^\d+\s+/, '');
+        return { index, text, selected: Boolean(input.checked), value: input.value };
+      });
+      question = { title, options, multi: grouped.some((input) => input.type === 'checkbox'), writeIn: grouped.some((input) => input.value === '__write_in__'), source: 'ask-card' };
+    } else {
+      const modal = Array.from(document.querySelectorAll('[role="dialog"], [class*="modal"], [class*="dialog"]')).filter((element) => element.offsetParent !== null).at(-1);
+      if (modal) {
+        const radios = Array.from(modal.querySelectorAll('input[type="radio"]'));
+        const checkboxes = Array.from(modal.querySelectorAll('input[type="checkbox"]'));
+        const inputs = checkboxes.length ? checkboxes : radios;
+        if (inputs.length) {
+          const title = clean((modal.querySelector('h1,h2,h3,h4,[class*="title"],[class*="header"],p') || {}).textContent) || 'Antigravity question';
+          const options = inputs.map((input, index) => {
+            const label = input.closest('label') || input.parentElement;
+            return { index, text: clean(label?.innerText || label?.textContent) || `Option ${index + 1}`, selected: Boolean(input.checked) };
+          });
+          question = { title, options, multi: checkboxes.length > 0, writeIn: false, source: 'modal' };
+        }
       }
     }
 

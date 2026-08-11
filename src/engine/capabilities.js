@@ -19,7 +19,7 @@ async function detectCapabilities(page) {
       liveActivity: exists('[data-testid="agent-loading"]'),
       thoughtUi: Array.from(document.querySelectorAll('[aria-label="Agent response"] button')).some((button) => /^(thinking|thought for)/i.test((button.textContent || '').trim())),
       approvalUi: marker(/approval|approve|allow|permission/i),
-      questionUi: count('[role="dialog"] input[type="radio"], [role="dialog"] input[type="checkbox"]') > 0,
+      questionUi: count('input[name^="ask-question-"], [role="dialog"] input[type="radio"], [role="dialog"] input[type="checkbox"]') > 0,
       toolUi: marker(/tool[-_ ]?call|tool-call|agent-tool/i),
       terminalUi: marker(/terminal|command[-_ ]?run|run-command/i),
       fileEditUi: marker(/file[-_ ]?edit|edit[-_ ]?file|file[-_ ]?change|diff[-_ ]?block|apply[-_ ]?patch/i),
