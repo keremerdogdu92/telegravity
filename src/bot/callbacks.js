@@ -201,7 +201,7 @@ function registerCallbacks(bot, config) {
     }
 
     // 7. Project & Thread Callbacks
-    if (data.startsWith('open_proj_') || data.startsWith('new_chat_in_') || data === 'back_to_projects' || data.startsWith('click_thread_')) {
+    if (data.startsWith('nav:') || data.startsWith('open_proj_') || data.startsWith('new_chat_in_') || data === 'back_to_projects' || data.startsWith('click_thread_')) {
       await handleProjectCallback(bot, query, config);
     }
   });

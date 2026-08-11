@@ -1,121 +1,45 @@
-const selectors = require('./selectors');
+// src/engine/scrapers.js
+// Compatibility facade for legacy feature modules while discovery migrates to structured interaction/navigation engines.
+
+const { discoverApprovals } = require('./interactions');
+const { discoverNavigation } = require('./navigation');
 
 async function getApprovalButtons(page) {
-  try {
-    return await page.evaluate((btnSel, keywords) => {
-      const allElements = Array.from(document.querySelectorAll(btnSel));
-      const approvalBtns = [];
-      allElements.forEach((el, index) => {
-        const txt = (el.innerText || el.textContent || '').trim();
-        const lower = txt.toLowerCase();
-        if (keywords.some(k => lower.includes(k))) {
-          approvalBtns.push({
-            idx: index,
-            text: txt
-          });
-        }
-      });
-      return approvalBtns;
-    }, selectors.ALL_BUTTONS, selectors.APPROVAL_KEYWORDS);
-  } catch (err) {
-    return [];
-  }
+  const items = await discoverApprovals(page);
+  return items.map((item) => ({ ...item, idx: item.index }));
 }
 
 async function getQuestionModal(page) {
   if (!page) return { found: false };
   try {
     return await page.evaluate(() => {
-      const modalContainers = Array.from(document.querySelectorAll('[role="dialog"], [class*="modal"], [class*="dialog"], [class*="question"]'));
-      if (modalContainers.length === 0) return { found: false };
-
-      const modal = modalContainers[modalContainers.length - 1];
-
-      // Soru başlığını bul
-      const titleEl = modal.querySelector('h1, h2, h3, h4, [class*="title"], [class*="header"], p');
-      const questionText = titleEl ? (titleEl.innerText || titleEl.textContent || '').trim() : 'Soru:';
-
+      const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+      const modal = Array.from(document.querySelectorAll('[role="dialog"], [class*="modal"], [class*="dialog"]')).filter((item) => item.offsetParent !== null).at(-1);
+      if (!modal) return { found: false };
       const radios = Array.from(modal.querySelectorAll('input[type="radio"]'));
       const checkboxes = Array.from(modal.querySelectorAll('input[type="checkbox"]'));
-
-      const isMultiSelect = checkboxes.length > 0;
-      const inputs = isMultiSelect ? checkboxes : radios;
-
-      if (inputs.length === 0) return { found: false };
-
-      const options = inputs.map((input, idx) => {
-        const label = input.closest('label') || input.parentElement;
-        const text = label ? (label.innerText || label.textContent || '').trim() : `Option ${idx + 1}`;
-        return {
-          text,
-          selected: input.checked,
-          index: idx
-        };
-      });
-
+      const inputs = checkboxes.length ? checkboxes : radios;
+      if (!inputs.length) return { found: false };
+      const titleEl = modal.querySelector('h1,h2,h3,h4,[class*="title"],[class*="header"],p');
       return {
         found: true,
-        question: questionText,
-        options,
-        isMultiSelect
+        question: clean(titleEl?.innerText || titleEl?.textContent) || 'Antigravity question',
+        options: inputs.map((input, index) => {
+          const label = input.closest('label') || input.parentElement;
+          return { text: clean(label?.innerText || label?.textContent) || `Option ${index + 1}`, selected: Boolean(input.checked), index };
+        }),
+        isMultiSelect: checkboxes.length > 0
       };
     });
-  } catch (e) {
-    return { found: false };
-  }
+  } catch { return { found: false }; }
 }
 
 async function getHierarchicalProjectsAndThreads(page) {
-  if (!page) return [];
-  try {
-    return await page.evaluate(() => {
-      const projects = [
-        { name: 'Fisora', threads: [] },
-        { name: 'Medikal-Production', threads: [] }
-      ];
-
-      const sidebar = document.querySelector('aside') || document.body;
-      const textElements = Array.from(sidebar.querySelectorAll('div, span, li, button, a'));
-
-      let currentProjIndex = -1;
-
-      textElements.forEach((el, idx) => {
-        const txt = (el.innerText || el.textContent || '').trim();
-
-        if (txt === 'Fisora') {
-          currentProjIndex = 0;
-        } else if (txt === 'Medikal-Production') {
-          currentProjIndex = 1;
-        } else if (currentProjIndex >= 0 && txt.length > 2 && txt.length < 40) {
-          if (!txt.includes('New Conversation') &&
-              !txt.includes('Conversation History') &&
-              !txt.includes('Scheduled Tasks') &&
-              !txt.includes('Projects') &&
-              !txt.includes('See less') &&
-              !txt.includes('Settings') &&
-              !txt.includes('Fisora') &&
-              !txt.includes('Medikal-Production')) {
-
-            const proj = projects[currentProjIndex];
-            if (!proj.threads.some(t => t.title === txt)) {
-              proj.threads.push({
-                title: txt.split('\n')[0].trim(),
-                globalIndex: idx
-              });
-            }
-          }
-        }
-      });
-
-      return projects.filter(p => p.threads.length > 0 || p.name === 'Fisora');
-    });
-  } catch (e) {
-    return [];
+  const navigation = await discoverNavigation(page);
+  if (!navigation.projects.length) {
+    return [{ id: 'current', name: 'Current workspace', threads: navigation.conversations.map((item) => ({ ...item, title: item.title })) }];
   }
+  return navigation.projects.map((project) => ({ ...project, threads: navigation.conversations.map((item) => ({ ...item, title: item.title })) }));
 }
 
-module.exports = {
-  getApprovalButtons,
-  getQuestionModal,
-  getHierarchicalProjectsAndThreads
-};
+module.exports = { getApprovalButtons, getQuestionModal, getHierarchicalProjectsAndThreads };

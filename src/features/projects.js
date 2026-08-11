@@ -1,157 +1,87 @@
+// src/features/projects.js
+// Presents dynamic Antigravity projects/conversations and navigates using stable IDs instead of truncated titles.
+
 const { withPage } = require('../engine/cdp');
-const { getHierarchicalProjectsAndThreads } = require('../engine/scrapers');
-const { sendScreenshot } = require('../utils/telegram-helpers');
-const { wait } = require('../engine/actions');
+const { discoverNavigation, openConversation, openProject, startNewConversation: openNewConversation } = require('../engine/navigation');
+const { setInteraction, getInteraction } = require('../engine/interaction-registry');
+
+function registerNavigation(navigation) {
+  for (const project of navigation.projects) setInteraction(project.id, { type: 'project', ...project });
+  for (const conversation of navigation.conversations) setInteraction(conversation.id, { type: 'conversation', ...conversation });
+}
 
 async function listProjects(bot, chatId, config) {
-  const res = await withPage(config, async (page) => {
-    return await getHierarchicalProjectsAndThreads(page);
-  });
-
-  if (res.error) {
-    bot.sendMessage(chatId, `❌ **Bağlantı Yok:** ${res.error}`, { parse_mode: 'Markdown' });
+  const navigation = await withPage(config, async (page) => discoverNavigation(page));
+  if (navigation?.error) {
+    await bot.sendMessage(chatId, `Connection unavailable: ${navigation.error}`);
     return;
   }
-
-  const projects = res;
-  const keyboard = projects.map((p, idx) => [{
-    text: `📁 ${p.name} (${p.threads.length} sohbet)`,
-    callback_data: `open_proj_${idx}`
-  }]);
-
-  bot.sendMessage(chatId, '📂 **Masaüstündeki Projeleriniz:**\nAltındaki konuşmaları görmek veya yeni sohbet açmak istediğiniz projeye tıklayın:', {
-    parse_mode: 'Markdown',
-    reply_markup: { inline_keyboard: keyboard }
-  });
+  registerNavigation(navigation);
+  const keyboard = [];
+  for (const project of navigation.projects) {
+    keyboard.push([{ text: `Project: ${project.name}`, callback_data: `nav:project:${project.id}` }]);
+  }
+  for (const conversation of navigation.conversations) {
+    keyboard.push([{ text: `${conversation.selected ? 'Active: ' : ''}${conversation.title}`, callback_data: `nav:conversation:${conversation.id}` }]);
+  }
+  keyboard.push([{ text: 'New Conversation', callback_data: 'nav:new' }]);
+  const summary = navigation.projects.length
+    ? `${navigation.projects.length} project(s), ${navigation.conversations.length} conversation(s)`
+    : `${navigation.conversations.length} conversation(s) in the current workspace`;
+  await bot.sendMessage(chatId, `Antigravity navigation\n${summary}`, { reply_markup: { inline_keyboard: keyboard } });
 }
 
 async function handleProjectCallback(bot, query, config) {
   const chatId = query.message.chat.id;
   const data = query.data;
+  if (data === 'nav:new') {
+    const result = await withPage(config, async (page) => openNewConversation(page));
+    const ok = !result?.error && result?.ok === true;
+    await bot.answerCallbackQuery(query.id, { text: ok ? 'New conversation opened.' : 'New conversation could not be opened.' });
+    return;
+  }
 
-  if (data.startsWith('open_proj_')) {
-    const projIndex = parseInt(data.replace('open_proj_', ''), 10);
-    const res = await withPage(config, async (page) => {
-      const projects = await getHierarchicalProjectsAndThreads(page);
-      const selectedProj = projects[projIndex] || projects[0];
-
-      const keyboard = [];
-      keyboard.push([{
-        text: `➕ ${selectedProj.name} Projesinde Yeni Sohbet Aç`,
-        callback_data: `new_chat_in_${selectedProj.name}`
-      }]);
-
-      if (selectedProj && selectedProj.threads.length > 0) {
-        selectedProj.threads.forEach((t) => {
-          keyboard.push([{
-            text: `💬 ${t.title}`,
-            callback_data: `click_thread_${t.title.substring(0, 15)}`
-          }]);
-        });
-      }
-
-      keyboard.push([{ text: '⬅️ Projelere Geri Dön', callback_data: 'back_to_projects' }]);
-      return { selectedProj, keyboard };
-    });
-
-    if (res.error) {
-      bot.answerCallbackQuery(query.id, { text: 'Masaüstü bağlantısı yok.' });
+  if (data.startsWith('nav:conversation:')) {
+    const id = data.slice('nav:conversation:'.length);
+    const interaction = getInteraction(id);
+    if (!interaction || interaction.type !== 'conversation') {
+      await bot.answerCallbackQuery(query.id, { text: 'Conversation entry expired. Run /projects again.' });
       return;
     }
-
-    bot.answerCallbackQuery(query.id, { text: `${res.selectedProj.name} seçildi.` });
-    bot.editMessageText(`📁 **Seçili Proje:** \`${res.selectedProj.name}\`\n\nLütfen bir sohbet seçin veya bu projede yeni sohbet başlatın:`, {
-      chat_id: chatId,
-      message_id: query.message.message_id,
-      parse_mode: 'Markdown',
-      reply_markup: { inline_keyboard: res.keyboard }
-    });
+    const result = await withPage(config, async (page) => openConversation(page, interaction.id));
+    const ok = !result?.error && result?.ok === true;
+    await bot.answerCallbackQuery(query.id, { text: ok ? `Opened: ${interaction.title}` : 'Conversation was not found.' });
+    if (ok) await bot.editMessageText(`Active conversation: ${interaction.title}`, { chat_id: chatId, message_id: query.message.message_id }).catch(() => {});
     return;
   }
 
-  if (data.startsWith('new_chat_in_')) {
-    const targetProjName = data.replace('new_chat_in_', '');
-    const res = await withPage(config, async (page) => {
-      await page.evaluate((pName) => {
-        const sidebar = document.querySelector('aside') || document.body;
-        const items = Array.from(sidebar.querySelectorAll('div, span, button'));
-        const projHeader = items.find(el => (el.innerText || el.textContent || '').trim() === pName);
-        if (projHeader) projHeader.click();
-      }, targetProjName);
-
-      await wait(1000);
-
-      await page.evaluate(() => {
-        const btns = Array.from(document.querySelectorAll('button, div, a'));
-        const newBtn = btns.find(b => {
-          const txt = (b.innerText || b.textContent || '').toLowerCase();
-          return txt.includes('new conversation') || txt.includes('+ new conversation');
-        });
-        if (newBtn) newBtn.click();
-      });
-
-      await wait(1500);
-      await sendScreenshot(bot, chatId, page, `✨ **\`${targetProjName}\` projesinde yeni sohbet başlatıldı!**`);
-    });
-
-    if (!res.error) {
-      bot.answerCallbackQuery(query.id, { text: `${targetProjName} projesinde yeni sohbet açıldı ✨` });
+  if (data.startsWith('nav:project:')) {
+    const id = data.slice('nav:project:'.length);
+    const interaction = getInteraction(id);
+    if (!interaction || interaction.type !== 'project') {
+      await bot.answerCallbackQuery(query.id, { text: 'Project entry expired. Run /projects again.' });
+      return;
     }
+    const result = await withPage(config, async (page) => openProject(page, interaction.name));
+    const ok = !result?.error && result?.ok === true;
+    await bot.answerCallbackQuery(query.id, { text: ok ? `Opened project: ${interaction.name}` : 'Project was not found.' });
     return;
   }
 
-  if (data === 'back_to_projects') {
-    await listProjects(bot, chatId, config);
-    bot.answerCallbackQuery(query.id);
-    return;
-  }
-
-  if (data.startsWith('click_thread_')) {
-    const titleSnippet = data.replace('click_thread_', '');
-    const res = await withPage(config, async (page) => {
-      await page.evaluate((targetTitle) => {
-        const sidebar = document.querySelector('aside') || document.body;
-        const items = Array.from(sidebar.querySelectorAll('div, span, li, button'));
-        const targetEl = items.find(el => {
-          const txt = (el.innerText || el.textContent || '').trim();
-          return txt.includes(targetTitle);
-        });
-        if (targetEl) targetEl.click();
-      }, titleSnippet);
-
-      await wait(2000);
-      await sendScreenshot(bot, chatId, page, `💬 **Sohbete Geçildi:** \`${titleSnippet}...\``);
-    });
-
-    if (!res.error) {
-      bot.answerCallbackQuery(query.id, { text: 'Sohbete geçildi ✅' });
-    }
-    return;
+  // Legacy callbacks are intentionally rejected instead of guessing by truncated titles.
+  if (data.startsWith('open_proj_') || data.startsWith('click_thread_') || data.startsWith('new_chat_in_')) {
+    await bot.answerCallbackQuery(query.id, { text: 'This navigation card is outdated. Run /projects again.' });
   }
 }
 
 async function startNewConversation(bot, chatId, config) {
-  const res = await withPage(config, async (page) => {
-    await page.evaluate(() => {
-      const btns = Array.from(document.querySelectorAll('button, div, a'));
-      const newBtn = btns.find(b => {
-        const txt = (b.innerText || b.textContent || '').toLowerCase();
-        return txt.includes('new conversation') || txt.includes('+ new conversation');
-      });
-      if (newBtn) newBtn.click();
-    });
-
-    await wait(1500);
-    await sendScreenshot(bot, chatId, page, '✨ **Yeni sohbet başlatıldı!**');
-  });
-
-  if (res.error) {
-    bot.sendMessage(chatId, `❌ **Hata:** ${res.error}`);
+  const result = await withPage(config, async (page) => openNewConversation(page));
+  if (result?.error || result?.ok !== true) {
+    await bot.sendMessage(chatId, `New conversation could not be opened: ${result?.error || result?.code || 'unknown error'}`);
+    return false;
   }
+  await bot.sendMessage(chatId, 'New Antigravity conversation opened.');
+  return true;
 }
 
-module.exports = {
-  listProjects,
-  handleProjectCallback,
-  startNewConversation
-};
+module.exports = { listProjects, handleProjectCallback, startNewConversation, registerNavigation };
