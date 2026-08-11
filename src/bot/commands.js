@@ -4,6 +4,7 @@ const { showModelSelector } = require('../features/models');
 const { showArtifactList } = require('../features/artifacts');
 const { withPage } = require('../engine/cdp');
 const { isAuthorized } = require('./middleware');
+const { showAgents, showInbox } = require('../features/dashboard');
 
 function registerCommands(bot, config) {
   bot.setMyCommands([
@@ -36,6 +37,16 @@ function registerCommands(bot, config) {
       `⚡ **NASIL TALİMAT VERİLİR?**\n` +
       `Hiçbir komut yazmadan **doğrudan mesaj yazarsanız**, bot isteğinizi masaüstünüze iletir!`;
     bot.sendMessage(chatId, helpText, { parse_mode: 'Markdown' });
+  });
+
+  bot.onText(/\/agents/, async (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
+    await showAgents(bot, msg.chat.id, config, { message_thread_id: msg.message_thread_id });
+  });
+
+  bot.onText(/\/inbox/, async (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
+    await showInbox(bot, msg.chat.id, config, { message_thread_id: msg.message_thread_id });
   });
 
   bot.onText(/\/projects/, (msg) => {
