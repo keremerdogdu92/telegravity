@@ -1,4 +1,4 @@
-﻿// src/bot/messages.js
+// src/bot/messages.js
 // Routes Telegram input through the workspace topic context and shared response lifecycle.
 
 const { withPage } = require('../engine/cdp');
@@ -25,8 +25,9 @@ async function activateTopicContext(config, context) {
 async function handleUserMessage(bot, msg, config) {
   const chatId = msg.chat.id;
   const context = msg.message_thread_id ? getTopicContext(msg.message_thread_id) : null;
-  if (context?.type === 'standalone' && !context.activeConversationId) {
-    await bot.sendMessage(chatId, 'Select a standalone conversation with /conversations first.', { message_thread_id: msg.message_thread_id });
+  if (context && !context.activeConversationId) {
+    const label = context.type === 'project' ? 'project' : 'standalone';
+    await bot.sendMessage(chatId, 'Select a conversation with /conversations or start one with /new before sending a prompt in this ' + label + ' topic.', { message_thread_id: msg.message_thread_id });
     return;
   }
   const activation = await activateTopicContext(config, context);

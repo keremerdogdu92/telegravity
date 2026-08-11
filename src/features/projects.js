@@ -1,4 +1,4 @@
-﻿// src/features/projects.js
+// src/features/projects.js
 // Presents workspace-aware project/conversation navigation with stable IDs and Telegram topic context.
 
 const { withPage } = require('../engine/cdp');
@@ -47,8 +47,9 @@ async function listTopicConversations(bot, msg, config) {
   if (navigation?.error || navigation?.ok === false) {
     return bot.sendMessage(chatId, `Conversation list unavailable: ${navigation?.error || navigation?.code || 'unknown error'}`, { message_thread_id: threadId });
   }
-  registerNavigation(navigation);
-  const keyboard = (navigation.conversations || []).map((conversation) => [{
+  const scopedConversations = (navigation.conversations || []).filter((conversation) => context.type === 'project' ? conversation.projectName === context.projectName : conversation.scope === 'standalone');
+  registerNavigation({ ...navigation, conversations: scopedConversations });
+  const keyboard = scopedConversations.map((conversation) => [{
     text: `${context.activeConversationId === conversation.id ? '✅ ' : ''}${conversation.title}`,
     callback_data: `nav:conversation:${conversation.id}`
   }]);

@@ -1,5 +1,5 @@
-// src/engine/navigation.js
-// Discovers and activates Antigravity projects and conversations using stable sidebar metadata instead of truncated titles.
+﻿// src/engine/navigation.js
+// Discovers and activates Antigravity projects and conversations with stable IDs and project/standalone scoping.
 
 const crypto = require('crypto');
 
@@ -7,45 +7,73 @@ function projectKey(name, index) {
   return `p${index}_${crypto.createHash('sha1').update(name).digest('hex').slice(0, 8)}`;
 }
 
+async function revealAllProjects(page) {
+  if (!page) return false;
+  const clicked = await page.evaluate(() => {
+    const clean = (value) => (value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const control = Array.from(document.querySelectorAll('button,[role="button"]')).find((node) => clean(node.textContent) === 'show all');
+    if (!control) return false;
+    control.click();
+    return true;
+  });
+  if (clicked === true) await new Promise((resolve) => setTimeout(resolve, 120));
+  return clicked === true;
+}
+
 async function discoverNavigation(page) {
   if (!page) return { projects: [], conversations: [] };
+  await revealAllProjects(page);
   const raw = await page.evaluate(() => {
     const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
     const sidebar = document.querySelector('[aria-label="Sidebar"]') || document.querySelector('aside') || document.body;
-    const conversations = Array.from(sidebar.querySelectorAll('[data-testid="conversation-row-sidebar"]')).map((row) => ({
-      id: row.getAttribute('data-cascade-id') || row.querySelector('a[href*="/c/"]')?.getAttribute('href')?.split('/c/')[1] || null,
-      title: row.querySelector('a[aria-label]')?.getAttribute('aria-label') || clean(row.querySelector('span')?.textContent) || clean(row.textContent),
-      selected: row.getAttribute('data-selected') === 'true',
-      pinned: row.getAttribute('data-pinned') === 'true'
-    })).filter((item) => item.id && item.title);
-
-    const explicitProjects = Array.from(sidebar.querySelectorAll('[data-testid*="project-row"], [data-testid="project-row-sidebar"], [aria-label^="Project:"]'));
-    let projectNodes = explicitProjects;
-    if (!projectNodes.length) {
-      projectNodes = Array.from(sidebar.querySelectorAll('button')).filter((node) =>
-        String(node.className || '').includes('group/headerbtn') && clean(node.innerText || node.textContent).length > 0
-      );
-    }
-    if (!projectNodes.length) {
-      const headers = Array.from(sidebar.querySelectorAll('[data-testid="section-header"]'));
-      const projectHeader = headers.find((node) => clean(node.textContent).toLowerCase() === 'projects');
-      const conversationHeader = headers.find((node) => clean(node.textContent).toLowerCase() === 'conversations');
-      if (projectHeader && conversationHeader) {
-        const all = Array.from(sidebar.querySelectorAll('a,button,[role="button"],[tabindex="0"]'));
-        projectNodes = all.filter((node) => {
-          if (node.getAttribute('data-testid') === 'sidebar-add-project-button') return false;
-          const afterProjects = Boolean(projectHeader.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING);
-          const beforeConversations = Boolean(conversationHeader.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING);
-          return afterProjects && beforeConversations && clean(node.innerText || node.textContent).length > 0;
-        });
-      }
-    }
+    const projectHeader = Array.from(sidebar.querySelectorAll('[data-testid="section-header"]'))
+      .find((node) => clean(node.textContent).toLowerCase() === 'projects');
+    const projectRootItem = projectHeader?.closest('div.bg-sidebar') || projectHeader?.parentElement;
+    const root = projectRootItem?.parentElement || sidebar;
     const projects = [];
-    for (const node of projectNodes) {
-      const name = node.getAttribute('aria-label')?.replace(/^Project:\s*/i, '') || clean(node.innerText || node.textContent);
-      if (!name || projects.some((item) => item.name === name)) continue;
-      projects.push({ name });
+    const conversations = [];
+    let currentProject = null;
+    let inStandalone = false;
+
+    for (const item of Array.from(root.children || [])) {
+      const sectionHeader = item.querySelector?.('[data-testid="section-header"]');
+      const sectionName = clean(sectionHeader?.textContent).toLowerCase();
+      if (sectionName === 'projects') {
+        currentProject = null;
+        inStandalone = false;
+        continue;
+      }
+      if (sectionName === 'conversations') {
+        currentProject = null;
+        inStandalone = true;
+        continue;
+      }
+
+      const projectButton = item.querySelector?.('button.group\\/headerbtn') ||
+        item.querySelector?.('[data-testid*="project-row"], [data-testid="project-row-sidebar"], [aria-label^="Project:"]');
+      if (projectButton && projectButton.getAttribute('data-testid') !== 'sidebar-add-project-button') {
+        const name = projectButton.getAttribute('aria-label')?.replace(/^Project:\s*/i, '') || clean(projectButton.textContent);
+        if (name && !projects.some((entry) => entry.name === name)) projects.push({ name });
+        currentProject = name || null;
+        inStandalone = false;
+        continue;
+      }
+
+      const row = item.querySelector?.('[data-testid="conversation-row-sidebar"]');
+      if (!row) continue;
+      const id = row.getAttribute('data-cascade-id') || row.querySelector('a[href*="/c/"]')?.getAttribute('href')?.split('/c/')[1] || null;
+      const title = row.querySelector('a[aria-label]')?.getAttribute('aria-label') || clean(row.querySelector('span')?.textContent) || clean(row.textContent);
+      if (!id || !title) continue;
+      conversations.push({
+        id,
+        title,
+        selected: row.getAttribute('data-selected') === 'true',
+        pinned: row.getAttribute('data-pinned') === 'true',
+        projectName: inStandalone ? null : currentProject,
+        scope: inStandalone || !currentProject ? 'standalone' : 'project'
+      });
     }
+
     return { projects, conversations };
   });
   return {
@@ -67,16 +95,16 @@ async function openConversation(page, conversationId) {
 
 async function openProject(page, projectName) {
   if (!page || !projectName) return { ok: false, code: 'INVALID_PROJECT' };
+  await revealAllProjects(page);
   return page.evaluate((name) => {
     const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
-    const sidebar = document.querySelector('[aria-label="Sidebar"]') || document.querySelector('aside') || document.body;
-    const candidates = Array.from(sidebar.querySelectorAll('[data-testid*="project"], a, button, [role="button"]'));
+    const candidates = Array.from(document.querySelectorAll('button.group\\/headerbtn, [data-testid*="project-row"], [aria-label^="Project:"]'));
     const target = candidates.find((node) => {
-      if (node.getAttribute('data-testid') === 'sidebar-add-project-button') return false;
-      const label = node.getAttribute('aria-label')?.replace(/^Project:\s*/i, '') || clean(node.innerText || node.textContent);
+      const label = node.getAttribute('aria-label')?.replace(/^Project:\s*/i, '') || clean(node.textContent);
       return label === name;
     });
     if (!target) return { ok: false, code: 'PROJECT_NOT_FOUND' };
+    if (target.getAttribute('aria-expanded') === 'true') return { ok: true, action: 'project-already-open', name };
     target.click();
     return { ok: true, action: 'open-project', name };
   }, projectName);
@@ -92,17 +120,16 @@ async function startNewConversation(page) {
   });
 }
 
-
 async function openConversationHistory(page) {
   if (!page) return { ok: false, code: 'PAGE_UNAVAILABLE' };
   return page.evaluate(() => {
     const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
     const candidates = Array.from(document.querySelectorAll('button,a,[role="button"]'));
-    const target = candidates.find((node) => clean(node.innerText || node.textContent) === 'Conversation History');
+    const target = candidates.find((node) => clean(node.textContent) === 'Conversation History');
     if (!target) return { ok: false, code: 'CONVERSATION_HISTORY_NOT_FOUND' };
     target.click();
     return { ok: true, action: 'open-conversation-history' };
   });
 }
-module.exports = { discoverNavigation, openConversation, openProject, startNewConversation, openConversationHistory };
 
+module.exports = { discoverNavigation, openConversation, openProject, startNewConversation, openConversationHistory };

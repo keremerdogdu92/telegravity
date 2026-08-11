@@ -36,6 +36,8 @@ syncTopicsOnStartup();
 
 // Mesaj dinleyici
 bot.on('message', async (msg) => {
+  const isServiceMessage = Boolean(msg.forum_topic_created || msg.forum_topic_closed || msg.forum_topic_reopened || msg.forum_topic_edited || msg.general_forum_topic_hidden || msg.general_forum_topic_unhidden || msg.new_chat_members || msg.left_chat_member || msg.pinned_message);
+  if (isServiceMessage || !msg.from) return;
   if (!isAuthorized(msg.from.id, config)) {
     bot.sendMessage(msg.chat.id, '⛔ Yetkisiz erişim.');
     return;
