@@ -11,6 +11,7 @@ function normalizeExtractedState(raw = {}) {
     status: raw.question ? 'waiting_question' : raw.toolRequest ? 'waiting_tool' : raw.approvals?.length ? 'waiting_approval' : active ? 'thinking' : latestAssistant ? 'idle' : 'ready',
     active,
     activityText: raw.activityText || (active ? 'Working' : null),
+    conversationId: raw.conversationId || null,
     messages,
     latestAssistant,
     approvals: Array.isArray(raw.approvals) ? raw.approvals : [],
@@ -24,6 +25,8 @@ async function extractAgentState(page) {
   if (!page) return normalizeExtractedState();
   const raw = await page.evaluate(() => {
     const clean = (value) => (value || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+    const conversationId = location.pathname.match(/\/c\/([^/?#]+)/)?.[1] || null;
+    const messagePrefix = conversationId || 'unscoped';
     const messageNodes = Array.from(document.querySelectorAll('[aria-label="User message"], [aria-label="Agent response"]'));
     let userIndex = 0;
     let assistantIndex = 0;
@@ -31,19 +34,19 @@ async function extractAgentState(page) {
       const role = node.getAttribute('aria-label') === 'User message' ? 'user' : 'assistant';
       const index = role === 'user' ? userIndex++ : assistantIndex++;
       const rawText = (node.innerText || node.textContent || '').replace(/\u00a0/g, ' ').trim();
-      if (role === 'user') return { id: `user:${index}`, role, text: rawText, thought: null };
+      if (role === 'user') return { id: `${messagePrefix}:user:${index}`, role, text: rawText, thought: null };
       const buttons = Array.from(node.querySelectorAll('button'));
       const thoughtButton = buttons.find((button) => /^(thinking(?:\.*)?|thought for\s+\d+(?:\.\d+)?s)$/i.test(clean(button.innerText || button.textContent)));
       const workedButton = buttons.find((button) => /^worked for\s+.+$/i.test(clean(button.innerText || button.textContent)));
       const worked = workedButton ? clean(workedButton.innerText || workedButton.textContent) : null;
-      if (!thoughtButton) return { id: `assistant:${index}`, role, text: rawText, rawText, thought: null, worked };
+      if (!thoughtButton) return { id: `${messagePrefix}:assistant:${index}`, role, text: rawText, rawText, thought: null, worked };
       const header = clean(thoughtButton.innerText || thoughtButton.textContent);
       const live = /^thinking/i.test(header);
       const content = thoughtButton.parentElement?.nextElementSibling;
       const contentText = (content?.innerText || content?.textContent || '').replace(/\u00a0/g, ' ').trim();
       return live
-        ? { id: `assistant:${index}`, role, text: '', rawText, thought: { header, text: contentText || null, live: true }, worked }
-        : { id: `assistant:${index}`, role, text: contentText || rawText.replace(/^Thought for\s+\d+(?:\.\d+)?s\s*/i, '').replace(/^Worked for\s+[^\n]+\s*/i, '').trim(), rawText, thought: { header, text: null, live: false }, worked };
+        ? { id: `${messagePrefix}:assistant:${index}`, role, text: '', rawText, thought: { header, text: contentText || null, live: true }, worked }
+        : { id: `${messagePrefix}:assistant:${index}`, role, text: contentText || rawText.replace(/^Thought for\s+\d+(?:\.\d+)?s\s*/i, '').replace(/^Worked for\s+[^\n]+\s*/i, '').trim(), rawText, thought: { header, text: null, live: false }, worked };
     });
 
     const approvalKeywords = ['allow', 'yes', 'proceed', 'approve', 'deny', 'reject', 'always'];
@@ -105,10 +108,10 @@ async function extractAgentState(page) {
     const latestAssistant = [...messages].reverse().find((message) => message.role === 'assistant');
     const thoughtLive = Boolean(latestAssistant?.thought?.live);
     const activityText = clean(loading?.innerText || loading?.textContent) || (thoughtLive ? latestAssistant.thought.header : null);
-    return { active: Boolean(loading) || thoughtLive, activityText, messages, approvals, question, toolRequest };
+    return { conversationId, active: Boolean(loading) || thoughtLive, activityText, messages, approvals, question, toolRequest };
   });
-  if (raw.question) raw.question.id = questionId(raw.question.title, raw.question.options);
-  if (raw.toolRequest) raw.toolRequest.id = toolRequestId(raw.toolRequest.command, raw.toolRequest.title);
+  if (raw.question) raw.question.id = questionId(raw.question.title, raw.question.options, raw.conversationId);
+  if (raw.toolRequest) raw.toolRequest.id = toolRequestId(raw.toolRequest.command, raw.toolRequest.title, raw.conversationId);
   return normalizeExtractedState(raw);
 }
 

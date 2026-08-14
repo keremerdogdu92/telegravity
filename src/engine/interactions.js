@@ -124,12 +124,12 @@ async function activateQuestionAction(page, interaction, action, optionIndex = n
   }, { expected: interaction, actionName: action, index: optionIndex });
 }
 
-function questionId(question, options) {
-  return shortId('question', options.length, `${question}|${options.map((item) => item.text).join('|')}`);
+function questionId(question, options, conversationId = '') {
+  return shortId('question', options.length, `${conversationId}|${question}|${options.map((item) => item.text).join('|')}`);
 }
 
-function toolRequestId(command, title = '') {
-  return shortId('tool', 0, `${title}|${command}`);
+function toolRequestId(command, title = '', conversationId = '') {
+  return shortId('tool', 0, `${conversationId}|${title}|${command}`);
 }
 
 async function activateToolAction(page, interaction, action) {
