@@ -39,13 +39,13 @@ function registerCallbacks(bot, config) {
         await bot.answerCallbackQuery(query.id, { text: 'New conversation opened.' }).catch(() => {});
         return;
       }
-      if (action === 'agents') {
-        await showAgents(bot, chatId, config, { message_thread_id: msg.message_thread_id });
+      if (action === 'agents' || action === 'agents-refresh') {
+        await showAgents(bot, chatId, config, { message_thread_id: msg.message_thread_id }, action.endsWith('refresh') ? msg.message_id : null);
         await bot.answerCallbackQuery(query.id).catch(() => {});
         return;
       }
-      if (action === 'inbox') {
-        await showInbox(bot, chatId, config, { message_thread_id: msg.message_thread_id });
+      if (action === 'inbox' || action === 'inbox-refresh') {
+        await showInbox(bot, chatId, config, { message_thread_id: msg.message_thread_id }, action.endsWith('refresh') ? msg.message_id : null);
         await bot.answerCallbackQuery(query.id).catch(() => {});
         return;
       }

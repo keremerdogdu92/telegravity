@@ -1,5 +1,5 @@
 // src/features/dashboard.js
-// Builds interactive Telegram dashboards for Antigravity conversations, attention events, and the active agent timeline.
+// Topic-aware Telegram dashboards for visible Antigravity conversations and attention events.
 
 const { withPage } = require('../engine/cdp');
 const { discoverNavigation } = require('../engine/navigation');
@@ -9,31 +9,49 @@ const { formatTimeline } = require('./agent-timeline');
 const { getTopicContext } = require('../engine/topics');
 
 function stateIcon(status) {
-  return ({ thinking: '\uD83E\uDDE0', waiting_question: '\u2753', waiting_tool: '\uD83D\uDEE0\uFE0F', waiting_approval: '\u26A0\uFE0F', idle: '\u2705', ready: '\u26AA' })[status] || '\u26AA';
+  return ({ thinking: '🧠', waiting_question: '❓', waiting_tool: '🛠️', waiting_approval: '⚠️', idle: '✅', ready: '⚪' })[status] || '⚪';
 }
 
-function buildAgentsView(nav, state) {
+function scopeLabel(context) {
+  if (context?.type === 'project') return `📁 ${context.projectName}`;
+  if (context?.type === 'standalone') return '💬 Standalone';
+  return '🌐 All visible conversations';
+}
+
+function buildAgentsView(nav, state, context = null) {
   const conversations = nav?.conversations || [];
-  if (!conversations.length) return { text: '\uD83E\uDD16 *Agents / Conversations*\n\nNo Antigravity conversations detected.', keyboard: [] };
-  const lines = [];
+  const selected = conversations.filter((item) => item.selected).length;
+  const background = Math.max(0, conversations.length - selected);
+  const header = `🤖 *Agents / Conversations*\n${scopeLabel(context)}\n\n${conversations.length} visible · ${selected} active · ${background} background`;
   const keyboard = [];
+  if (!conversations.length) {
+    keyboard.push([{ text: '🔄 Refresh', callback_data: 'topic:agents-refresh' }, { text: '⬅️ Workspace', callback_data: 'topic:dashboard' }]);
+    return { text: `${header}\n\nNo conversations detected in this scope.`, keyboard };
+  }
+
+  const lines = [];
   for (const item of conversations) {
     setInteraction(item.id, { type: 'conversation', ...item });
     const status = item.selected ? state.status : 'background';
-    const suffix = item.selected ? status.replace('_', ' ') : 'background/not mounted';
-    lines.push(`${item.selected ? stateIcon(status) : '\u26AB'} ${item.title} - ${suffix}`);
-    keyboard.push([{ text: `${item.selected ? '\u2705 ' : ''}${item.title}`, callback_data: `nav:conversation:${item.id}` }]);
+    const suffix = item.selected ? status.replace('_', ' ') : 'background / not mounted';
+    lines.push(`${item.selected ? stateIcon(status) : '⚫'} ${item.title} — ${suffix}`);
+    keyboard.push([{ text: `${item.selected ? '✅ ' : ''}${item.title}`, callback_data: `nav:conversation:${item.id}` }]);
   }
-  const text = `\uD83E\uDD16 *Agents / Conversations*\n\n${lines.join('\n')}\n\n${formatTimeline(state)}\n\n_Background conversations are listed without inventing unseen state._`;
-  return { text, keyboard };
+  keyboard.push([{ text: '🔄 Refresh', callback_data: 'topic:agents-refresh' }, { text: '⬅️ Workspace', callback_data: 'topic:dashboard' }]);
+  return { text: `${header}\n\n${lines.join('\n')}\n\n${formatTimeline(state)}`, keyboard };
 }
-
-function buildInboxView(state) {
+function buildInboxView(state, context = null) {
   const lines = [];
   const keyboard = [];
+  const questionCount = state.question ? 1 : 0;
+  const toolCount = state.toolRequest ? 1 : 0;
+  const approvalCount = (state.approvals || []).length;
+  const total = questionCount + toolCount + approvalCount;
+  const header = `📥 *Attention Inbox*\n${scopeLabel(context)}\n\n${total} pending · ${questionCount} question · ${toolCount} tool · ${approvalCount} approval`;
+
   if (state.question) {
     setInteraction(state.question.id, state.question);
-    lines.push(`\u2753 Question: ${state.question.title}`);
+    lines.push(`❓ Question: ${state.question.title}`);
     for (const option of state.question.options || []) {
       keyboard.push([{ text: option.text, callback_data: `question:${state.question.id}:${state.question.multi ? 'multi' : 'single'}:${option.index}` }]);
     }
@@ -41,40 +59,44 @@ function buildInboxView(state) {
   }
   if (state.toolRequest) {
     setInteraction(state.toolRequest.id, { type: 'tool', ...state.toolRequest });
-    lines.push(`\uD83D\uDEE0\uFE0F Tool request: ${state.toolRequest.title}\n\`${state.toolRequest.command || 'Command unavailable'}\``);
+    lines.push(`🛠️ Tool request: ${state.toolRequest.title}\n\`${state.toolRequest.command || 'Command unavailable'}\``);
     const row = [];
     if (state.toolRequest.canRun) row.push({ text: 'Run', callback_data: `tool:${state.toolRequest.id}:run` });
     if (state.toolRequest.canSkip) row.push({ text: 'Skip', callback_data: `tool:${state.toolRequest.id}:skip` });
     if (row.length) keyboard.push(row);
   }
   for (const approval of state.approvals || []) {
-    lines.push(`\u26A0\uFE0F Approval: ${approval.text}`);
+    lines.push(`⚠️ Approval: ${approval.text}`);
     keyboard.push([{ text: `Approve: ${approval.text}`, callback_data: `approval:${approval.id}` }]);
   }
-  if (!lines.length) return { text: '\uD83D\uDCE5 *Attention Inbox*\n\n\u2705 Nothing currently needs your attention.', keyboard: [] };
-  return { text: `\uD83D\uDCE5 *Attention Inbox*\n\n${lines.join('\n\n')}`, keyboard };
+  keyboard.push([{ text: '🔄 Refresh', callback_data: 'topic:inbox-refresh' }, { text: '⬅️ Workspace', callback_data: 'topic:dashboard' }]);
+  return { text: total ? `${header}\n\n${lines.join('\n\n')}` : `${header}\n\n✅ Nothing currently needs your attention.`, keyboard };
 }
-
 async function getDashboardSnapshot(config) {
   return withPage(config, async (page) => ({ navigation: await discoverNavigation(page), state: await extractAgentState(page) }));
 }
 
-async function showAgents(bot, chatId, config, options = {}) {
+async function showAgents(bot, chatId, config, options = {}, editMessageId = null) {
   const snapshot = await getDashboardSnapshot(config);
   if (snapshot.error) return bot.sendMessage(chatId, `Antigravity connection error: ${snapshot.error}`, options);
   const context = getTopicContext(options.message_thread_id);
   let navigation = snapshot.navigation;
   if (context?.type === 'project') navigation = { ...navigation, conversations: navigation.conversations.filter((item) => item.projectName === context.projectName) };
   else if (context?.type === 'standalone') navigation = { ...navigation, conversations: navigation.conversations.filter((item) => item.scope === 'standalone') };
-  const view = buildAgentsView(navigation, snapshot.state);
-  return bot.sendMessage(chatId, view.text, { parse_mode: 'Markdown', reply_markup: { inline_keyboard: view.keyboard }, ...options });
+  const view = buildAgentsView(navigation, snapshot.state, context);
+  const payload = { parse_mode: 'Markdown', reply_markup: { inline_keyboard: view.keyboard }, ...options };
+  if (editMessageId) return bot.editMessageText(view.text, { chat_id: chatId, message_id: editMessageId, ...payload }).catch(() => null);
+  return bot.sendMessage(chatId, view.text, payload);
 }
 
-async function showInbox(bot, chatId, config, options = {}) {
+async function showInbox(bot, chatId, config, options = {}, editMessageId = null) {
   const snapshot = await getDashboardSnapshot(config);
   if (snapshot.error) return bot.sendMessage(chatId, `Antigravity connection error: ${snapshot.error}`, options);
-  const view = buildInboxView(snapshot.state);
-  return bot.sendMessage(chatId, view.text, { parse_mode: 'Markdown', reply_markup: { inline_keyboard: view.keyboard }, ...options });
+  const context = getTopicContext(options.message_thread_id);
+  const view = buildInboxView(snapshot.state, context);
+  const payload = { parse_mode: 'Markdown', reply_markup: { inline_keyboard: view.keyboard }, ...options };
+  if (editMessageId) return bot.editMessageText(view.text, { chat_id: chatId, message_id: editMessageId, ...payload }).catch(() => null);
+  return bot.sendMessage(chatId, view.text, payload);
 }
 
 function formatAgents(nav, state) { return buildAgentsView(nav, state).text; }
