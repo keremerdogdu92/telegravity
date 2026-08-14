@@ -1,51 +1,53 @@
+// scripts/create-shortcut.js
+// Creates the project launcher and a Windows desktop shortcut without hardcoded user paths.
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { execFileSync } = require('child_process');
 
-function createDesktopShortcut() {
-  const desktopPath = path.join(os.homedir(), 'Desktop');
-  const projectDir = path.resolve(__dirname, '..');
-  const targetBatInProject = path.join(projectDir, 'Launch_TeleGravity.bat');
-  const targetBatOnDesktop = path.join(desktopPath, 'TeleGravity_Başlat.bat');
-
-  const batContent = `@echo off
-title TeleGravity Launcher
-chcp 65001 > nul
-
-echo Launching TeleGravity and Antigravity IDE...
-
-set "ANTIGRAVITY_EXE=C:\\Users\\USER\\AppData\\Local\\Programs\\Antigravity\\Antigravity.exe"
-set "BOT_DIR=c:\\Users\\kerem\\.gemini\\antigravity\\scratch\\antigravity_telegram_bot"
-
-taskkill /IM Antigravity.exe /F >nul 2>&1
-timeout /t 1 /nobreak >nul
-
-echo Starting Antigravity IDE (Port 9222)...
-start "" "%ANTIGRAVITY_EXE%" --remote-debugging-port=9222
-
-timeout /t 3 /nobreak >nul
-
-echo Starting TeleGravity Bot...
-cd /d "%BOT_DIR%"
-node src/index.js
-
-pause
-`;
-
-  // Proje içine yaz
-  fs.writeFileSync(targetBatInProject, batContent, 'utf-8');
-
-  // Masaüstüne kopyala (eğer masaüstü dizini varsa)
-  if (fs.existsSync(desktopPath)) {
-    fs.writeFileSync(targetBatOnDesktop, batContent, 'utf-8');
-    console.log(`✅ Masaüstü kısayolu oluşturuldu: ${targetBatOnDesktop}`);
-  } else {
-    console.log(`✅ Proje kısayolu oluşturuldu: ${targetBatInProject}`);
-  }
+function launcherBatContent() {
+  return `@echo off\r\nchcp 65001 >nul\r\nset "BOT_DIR=%~dp0"\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File "%BOT_DIR%scripts\\launch-telegravity.ps1"\r\nif errorlevel 1 (\r\n  echo.\r\n  echo TeleGravity could not be started.\r\n  pause\r\n)\r\n`;
 }
 
-if (require.main === module) {
-  createDesktopShortcut();
+function createWindowsLink(linkPath, targetPath, workingDirectory, iconPath) {
+  const script = [
+    '$ws = New-Object -ComObject WScript.Shell',
+    '$sc = $ws.CreateShortcut($env:TG_LINK)',
+    '$sc.TargetPath = $env:TG_TARGET',
+    '$sc.WorkingDirectory = $env:TG_WORKDIR',
+    '$sc.IconLocation = $env:TG_ICON + ",0"',
+    '$sc.Description = "Start Antigravity with TeleGravity Telegram bridge"',
+    '$sc.Save()'
+  ].join('; ');
+  execFileSync('powershell.exe', ['-NoProfile', '-Command', script], {
+    stdio: 'ignore',
+    env: {
+      ...process.env,
+      TG_LINK: linkPath,
+      TG_TARGET: targetPath,
+      TG_WORKDIR: workingDirectory,
+      TG_ICON: iconPath
+    }
+  });
 }
 
-module.exports = { createDesktopShortcut };
+function createDesktopShortcut(options = {}) {
+  const projectDir = options.projectDir || path.resolve(__dirname, '..');
+  const desktopPath = options.desktopPath || path.join(os.homedir(), 'Desktop');
+  const projectBat = path.join(projectDir, 'Launch_TeleGravity.bat');
+  fs.mkdirSync(projectDir, { recursive: true });
+  fs.writeFileSync(projectBat, launcherBatContent(), 'utf8');
+
+  if (options.skipDesktopShortcut) return { projectBat, desktopShortcut: null };
+  if (process.platform !== 'win32' || !fs.existsSync(desktopPath)) return { projectBat, desktopShortcut: null };
+
+  const linkPath = path.join(desktopPath, 'TeleGravity.lnk');
+  const iconPath = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Antigravity', 'Antigravity.exe');
+  createWindowsLink(linkPath, projectBat, projectDir, iconPath);
+  console.log(`Desktop shortcut created: ${linkPath}`);
+  return { projectBat, desktopShortcut: linkPath };
+}
+
+if (require.main === module) createDesktopShortcut();
+
+module.exports = { createDesktopShortcut, launcherBatContent };

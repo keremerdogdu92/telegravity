@@ -1,21 +1,21 @@
-import { describe, it, expect, vi } from 'vitest';
+// tests/shortcut.test.js
+// Verifies launcher generation without writing to the real Desktop or project root.
+import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { createDesktopShortcut } from '../scripts/create-shortcut.js';
 
 describe('Desktop Shortcut Creator Script', () => {
-  it('should create Launch_TeleGravity.bat in project root and Desktop', () => {
-    createDesktopShortcut();
+  it('creates a project launcher that delegates to the hardened PowerShell launcher', () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'telegravity-shortcut-'));
+    const result = createDesktopShortcut({ projectDir: tempRoot, skipDesktopShortcut: true });
 
-    const projectBat = path.resolve(__dirname, '../Launch_TeleGravity.bat');
-    const desktopBat = path.join(os.homedir(), 'Desktop', 'TeleGravity_Başlat.bat');
+    expect(fs.existsSync(result.projectBat)).toBe(true);
+    const content = fs.readFileSync(result.projectBat, 'utf8');
+    expect(content).toContain('scripts\\launch-telegravity.ps1');
+    expect(content).not.toContain('--remote-debugging-port=9222');
 
-    expect(fs.existsSync(projectBat)).toBe(true);
-    expect(fs.existsSync(desktopBat)).toBe(true);
-
-    const content = fs.readFileSync(projectBat, 'utf-8');
-    expect(content).toContain('--remote-debugging-port=9222');
-    expect(content).toContain('node src/index.js');
+    fs.rmSync(tempRoot, { recursive: true, force: true });
   });
 });
