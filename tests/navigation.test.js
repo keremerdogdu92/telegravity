@@ -1,19 +1,13 @@
 // tests/navigation.test.js
-// Verifies stable conversation identity extraction and exact-ID navigation.
-
 import { describe, it, expect } from 'vitest';
-import { discoverNavigation, openConversation } from '../src/engine/navigation.js';
+import { discoverNavigation, openConversation, openProject } from '../src/engine/navigation.js';
 
 describe('Antigravity navigation', () => {
   it('preserves Antigravity cascade IDs instead of truncating conversation titles', async () => {
-    const page = {
-      evaluate: async () => ({
-        projects: [],
-        conversations: [
-          { id: '63564620-394c-4b82-a769-cae92f9fce26', title: 'A very long conversation title that must never be truncated', selected: true, pinned: false }
-        ]
-      })
-    };
+    const page = { evaluate: async () => ({
+      projects: [],
+      conversations: [{ id: '63564620-394c-4b82-a769-cae92f9fce26', title: 'A very long conversation title that must never be truncated', selected: true, pinned: false }]
+    }) };
     const result = await discoverNavigation(page);
     expect(result.conversations[0].id).toBe('63564620-394c-4b82-a769-cae92f9fce26');
     expect(result.conversations[0].title).toContain('must never be truncated');
@@ -21,7 +15,11 @@ describe('Antigravity navigation', () => {
 
   it('returns explicit failure when an exact conversation ID is missing', async () => {
     const page = { evaluate: async () => ({ ok: false, code: 'CONVERSATION_NOT_FOUND' }) };
-    const result = await openConversation(page, 'missing-id');
-    expect(result).toEqual({ ok: false, code: 'CONVERSATION_NOT_FOUND' });
+    expect(await openConversation(page, 'missing-id')).toEqual({ ok: false, code: 'CONVERSATION_NOT_FOUND' });
+  });
+
+  it('returns explicit failure when a project is missing', async () => {
+    const page = { evaluate: async () => ({ ok: false, code: 'PROJECT_NOT_FOUND' }) };
+    expect(await openProject(page, 'Missing Project')).toEqual({ ok: false, code: 'PROJECT_NOT_FOUND' });
   });
 });

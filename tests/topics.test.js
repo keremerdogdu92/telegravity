@@ -1,5 +1,5 @@
-﻿import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { syncWorkspaceTopics, getTopicContext, setActiveConversation, getTopicForProject, getStandaloneTopic, topicMap, keyToTopicMap } from '../src/engine/topics.js';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { syncWorkspaceTopics, getTopicContext, setActiveConversation, setPendingNewConversation, getTopicForProject, getStandaloneTopic, topicMap, keyToTopicMap } from '../src/engine/topics.js';
 
 beforeEach(() => { topicMap.clear(); keyToTopicMap.clear(); });
 
@@ -21,6 +21,16 @@ describe('Telegram workspace topics', () => {
     setActiveConversation('55', { id: 'abc', title: 'Auth refactor' });
     expect(getTopicContext('55').activeConversationId).toBe('abc');
     expect(getTopicContext('55').projectName).toBe('Fisora');
+  });
+
+  it('clears pending-new after the first real conversation is bound', () => {
+    topicMap.set('55', { threadId: '55', key: 'project:Fisora', type: 'project', projectName: 'Fisora' });
+    keyToTopicMap.set('project:Fisora', '55');
+    setPendingNewConversation('55', true);
+    expect(getTopicContext('55').pendingNewConversation).toBe(true);
+    setActiveConversation('55', { id: 'new-id', title: 'First prompt title' });
+    expect(getTopicContext('55').pendingNewConversation).toBe(false);
+    expect(getTopicContext('55').activeConversationId).toBe('new-id');
   });
 
   it('does not create topics when forum chat is not configured', async () => {

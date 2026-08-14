@@ -32,14 +32,28 @@ function splitMessage(text, maxLength = 4096) {
   return chunks;
 }
 
+function isMarkdownParseError(error) {
+  const message = String(error?.message || error || '').toLowerCase();
+  return message.includes('parse entities') || message.includes("can't find end") || message.includes('markdown');
+}
+
+async function sendTextWithMarkdownFallback(bot, chatId, text, options = {}) {
+  const payload = { parse_mode: 'Markdown', ...options };
+  try {
+    return await bot.sendMessage(chatId, text, payload);
+  } catch (error) {
+    if (!isMarkdownParseError(error)) throw error;
+    const plain = { ...options };
+    delete plain.parse_mode;
+    return bot.sendMessage(chatId, text, plain);
+  }
+}
+
 async function sendLongText(bot, chatId, text, options = {}) {
   const maxLength = options.maxLength || 2000;
 
   if (text.length <= maxLength) {
-    return await bot.sendMessage(chatId, text, {
-      parse_mode: 'Markdown',
-      ...options
-    });
+    return sendTextWithMarkdownFallback(bot, chatId, text, options);
   }
 
   const firstPart = text.substring(0, maxLength);
@@ -60,8 +74,7 @@ async function sendLongText(bot, chatId, text, options = {}) {
     }]);
   }
 
-  return await bot.sendMessage(chatId, `${firstPart}\n\n_(Metnin devamı var...)_`, {
-    parse_mode: 'Markdown',
+  return sendTextWithMarkdownFallback(bot, chatId, `${firstPart}\n\n_(Metnin devamı var...)_`, {
     reply_markup: { inline_keyboard: keyboard },
     ...options
   });
@@ -80,5 +93,7 @@ module.exports = {
   splitMessage,
   sendLongText,
   getCachedText,
-  clearCachedText
+  clearCachedText,
+  sendTextWithMarkdownFallback,
+  isMarkdownParseError
 };
