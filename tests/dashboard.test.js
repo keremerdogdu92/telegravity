@@ -1,6 +1,6 @@
 // tests/dashboard.test.js
 import { describe, it, expect } from 'vitest';
-import { buildAgentsView, buildInboxView } from '../src/features/dashboard.js';
+import { buildAgentsView, buildSupervisedAgentsView, buildInboxView } from '../src/features/dashboard.js';
 
 describe('dashboard views', () => {
   it('marks only selected conversation with live state and reports scope counts', () => {
@@ -25,4 +25,15 @@ describe('dashboard views', () => {
     expect(view.text).toContain('💬 Standalone');
     expect(view.keyboard.flat().map((item) => item.callback_data)).toEqual(expect.arrayContaining(['question:q1:single:0', 'tool:t1:run', 'tool:t1:skip', 'approval:a1', 'topic:inbox-refresh', 'topic:dashboard']));
   });
+  it('renders supervised per-conversation states and attention counts', () => {
+    const view = buildSupervisedAgentsView({ agents: [
+      { id: 'a', title: 'Ready agent', status: 'idle', attention: 0 },
+      { id: 'b', title: 'Needs tool', status: 'waiting_tool', attention: 1 }
+    ] }, { type: 'project', projectName: 'Demo' });
+    expect(view.text).toContain('2 scanned');
+    expect(view.text).toContain('1 need attention');
+    expect(view.text).toContain('Needs tool ? waiting tool ? 1 attention');
+    expect(view.text).toContain('UI selection restored after scan');
+  });
+
 });

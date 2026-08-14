@@ -7,6 +7,7 @@ const { extractAgentState } = require('../engine/state-extractor');
 const { setInteraction } = require('../engine/interaction-registry');
 const { formatTimeline } = require('./agent-timeline');
 const { getTopicContext } = require('../engine/topics');
+const { scanAgents } = require('./agent-supervisor');
 
 function stateIcon(status) {
   return ({ thinking: '🧠', waiting_question: '❓', waiting_tool: '🛠️', waiting_approval: '⚠️', idle: '✅', ready: '⚪' })[status] || '⚪';
@@ -40,6 +41,27 @@ function buildAgentsView(nav, state, context = null) {
   keyboard.push([{ text: '🔄 Refresh', callback_data: 'topic:agents-refresh' }, { text: '⬅️ Workspace', callback_data: 'topic:dashboard' }]);
   return { text: `${header}\n\n${lines.join('\n')}\n\n${formatTimeline(state)}`, keyboard };
 }
+function buildSupervisedAgentsView(scan, context = null) {
+  const agents = scan?.agents || [];
+  const attention = agents.reduce((sum, item) => sum + (item.attention || 0), 0);
+  const working = agents.filter((item) => item.active || item.status === 'thinking').length;
+  const deferred = scan?.deferred ? ' ? scan deferred while an execution is active' : '';
+  const header = `?? *Agent Supervisor*\n${scopeLabel(context)}\n\n${agents.length} scanned ? ${working} working ? ${attention} need attention${deferred}`;
+  const keyboard = [];
+  if (!agents.length) {
+    keyboard.push([{ text: '?? Scan again', callback_data: 'topic:agents-refresh' }, { text: '?? Workspace', callback_data: 'topic:dashboard' }]);
+    return { text: `${header}\n\nNo conversations detected in this scope.`, keyboard };
+  }
+  const lines = agents.map((item) => {
+    setInteraction(item.id, { type: 'conversation', ...item });
+    const suffix = item.attention ? ` ? ${item.attention} attention` : '';
+    keyboard.push([{ text: `${stateIcon(item.status)} ${item.title}`, callback_data: `nav:conversation:${item.id}` }]);
+    return `${stateIcon(item.status)} ${item.title} ? ${String(item.status || 'unknown').replace('_', ' ')}${suffix}`;
+  });
+  keyboard.push([{ text: '?? Scan again', callback_data: 'topic:agents-refresh' }, { text: '?? Workspace', callback_data: 'topic:dashboard' }]);
+  return { text: `${header}\n\n${lines.join('\n')}\n\n_UI selection restored after scan._`, keyboard };
+}
+
 function buildInboxView(state, context = null) {
   const lines = [];
   const keyboard = [];
@@ -77,13 +99,10 @@ async function getDashboardSnapshot(config) {
 }
 
 async function showAgents(bot, chatId, config, options = {}, editMessageId = null) {
-  const snapshot = await getDashboardSnapshot(config);
-  if (snapshot.error) return bot.sendMessage(chatId, `Antigravity connection error: ${snapshot.error}`, options);
   const context = getTopicContext(options.message_thread_id);
-  let navigation = snapshot.navigation;
-  if (context?.type === 'project') navigation = { ...navigation, conversations: navigation.conversations.filter((item) => item.projectName === context.projectName) };
-  else if (context?.type === 'standalone') navigation = { ...navigation, conversations: navigation.conversations.filter((item) => item.scope === 'standalone') };
-  const view = buildAgentsView(navigation, snapshot.state, context);
+  const scan = await scanAgents(config, context);
+  if (scan?.error) return bot.sendMessage(chatId, `Antigravity connection error: ${scan.error}`, options);
+  const view = buildSupervisedAgentsView(scan, context);
   const payload = { parse_mode: 'Markdown', reply_markup: { inline_keyboard: view.keyboard }, ...options };
   if (editMessageId) return bot.editMessageText(view.text, { chat_id: chatId, message_id: editMessageId, ...payload }).catch(() => null);
   return bot.sendMessage(chatId, view.text, payload);
@@ -102,4 +121,4 @@ async function showInbox(bot, chatId, config, options = {}, editMessageId = null
 function formatAgents(nav, state) { return buildAgentsView(nav, state).text; }
 function formatInbox(state) { return buildInboxView(state).text; }
 
-module.exports = { buildAgentsView, buildInboxView, formatAgents, formatInbox, getDashboardSnapshot, showAgents, showInbox };
+module.exports = { buildAgentsView, buildSupervisedAgentsView, buildInboxView, formatAgents, formatInbox, getDashboardSnapshot, showAgents, showInbox };
