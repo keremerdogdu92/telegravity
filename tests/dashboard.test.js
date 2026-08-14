@@ -29,11 +29,13 @@ describe('dashboard views', () => {
     const view = buildSupervisedAgentsView({ agents: [
       { id: 'a', title: 'Ready agent', status: 'idle', attention: 0 },
       { id: 'b', title: 'Needs tool', status: 'waiting_tool', attention: 1 }
-    ] }, { type: 'project', projectName: 'Demo' });
+    ], offset: 5, batchSize: 5, total: 12, hasMore: true }, { type: 'project', projectName: 'Demo' });
     expect(view.text).toContain('2 scanned');
     expect(view.text).toContain('1 need attention');
-    expect(view.text).toContain('Needs tool ? waiting tool ? 1 attention');
+    expect(view.text).toContain('Needs tool - waiting tool | 1 attention');
+    expect(view.text).toContain('6-7 of 12');
     expect(view.text).toContain('UI selection restored after scan');
+    expect(view.keyboard.flat().map((item) => item.callback_data)).toEqual(expect.arrayContaining(['topic:agents-page:0', 'topic:agents-page:5', 'topic:agents-page:10']));
   });
 
 });

@@ -65,4 +65,19 @@ describe('agent supervisor', () => {
     expect(openConversation).not.toHaveBeenCalled();
   });
 
+  it('returns bounded pagination metadata', async () => {
+    const conversations = Array.from({ length: 8 }, (_, i) => ({ id: `c${i}`, title: `C${i}`, selected: i === 0 }));
+    const result = await scanPage({}, null, {
+      offset: 5,
+      maxConversations: 2,
+      prepareScope: vi.fn(),
+      discoverNavigation: vi.fn().mockResolvedValue({ conversations }),
+      openConversation: vi.fn().mockResolvedValue({ ok: true }),
+      extractAgentState: vi.fn().mockResolvedValue({ status: 'idle', active: false, approvals: [] }),
+      delay: vi.fn()
+    });
+    expect(result).toMatchObject({ offset: 5, batchSize: 2, scanned: 2, total: 8, hasMore: true });
+    expect(result.agents.map((x) => x.id)).toEqual(['c5', 'c6']);
+  });
+
 });

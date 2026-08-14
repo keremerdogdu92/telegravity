@@ -42,7 +42,13 @@ function registerCallbacks(bot, config) {
         return;
       }
       if (action === 'agents' || action === 'agents-refresh') {
-        await showAgents(bot, chatId, config, { message_thread_id: msg.message_thread_id }, action.endsWith('refresh') ? msg.message_id : null);
+        await showAgents(bot, chatId, config, { message_thread_id: msg.message_thread_id, supervisorOffset: 0 }, action.endsWith('refresh') ? msg.message_id : null);
+        await bot.answerCallbackQuery(query.id).catch(() => {});
+        return;
+      }
+      if (action.startsWith('agents-page:')) {
+        const offset = Math.max(0, Number(action.split(':')[1] || 0));
+        await showAgents(bot, chatId, config, { message_thread_id: msg.message_thread_id, supervisorOffset: offset }, msg.message_id);
         await bot.answerCallbackQuery(query.id).catch(() => {});
         return;
       }

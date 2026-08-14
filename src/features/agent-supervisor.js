@@ -28,7 +28,10 @@ async function scanPage(page, context, deps = {}) {
 
   const initial = await discover(page);
   const original = initial.conversations?.find((item) => item.selected) || null;
-  const targets = filterScope(initial.conversations || [], context).slice(0, deps.maxConversations || 25);
+  const scoped = filterScope(initial.conversations || [], context);
+  const offset = Math.max(0, Number(deps.offset || 0));
+  const batchSize = Math.max(1, Number(deps.maxConversations || 5));
+  const targets = scoped.slice(offset, offset + batchSize);
   const agents = [];
 
   let originalState = null;
@@ -37,7 +40,7 @@ async function scanPage(page, context, deps = {}) {
     if (originalState?.active) {
       const inScope = targets.find((item) => item.id === original.id);
       if (inScope) agents.push({ ...inScope, selected: true, status: originalState.status, active: true, attention: attentionCount(originalState), state: originalState });
-      return { agents, originalConversationId: original.id, scanned: agents.length, deferred: true, reason: 'ACTIVE_EXECUTION' };
+      return { agents, originalConversationId: original.id, scanned: agents.length, total: scoped.length, offset, batchSize, deferred: true, reason: 'ACTIVE_EXECUTION' };
     }
   }
   try {
@@ -67,7 +70,7 @@ async function scanPage(page, context, deps = {}) {
     }
   }
 
-  return { agents, originalConversationId: original?.id || null, scanned: agents.length };
+  return { agents, originalConversationId: original?.id || null, scanned: agents.length, total: scoped.length, offset, batchSize, hasMore: offset + agents.length < scoped.length };
 }
 
 async function scanAgents(config, context = null, deps = {}) {
