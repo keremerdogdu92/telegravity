@@ -12,7 +12,7 @@ describe('Streaming Response Feature', () => {
 
     const mockConfig = {
       cdpHost: 'localhost',
-      cdpPort: '9222'
+      cdpPort: '9333'
     };
 
     // Trigger streamResponse

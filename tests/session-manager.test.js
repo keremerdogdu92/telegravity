@@ -73,7 +73,7 @@ describe('CdpSessionManager', () => {
     const fakePuppeteer = { connect: vi.fn().mockResolvedValueOnce(firstBrowser).mockResolvedValueOnce(secondBrowser) };
     const manager = new CdpSessionManager({ puppeteer: fakePuppeteer });
 
-    await manager.getPage({ cdpHost: '127.0.0.1', cdpPort: '9222' });
+    await manager.getPage({ cdpHost: '127.0.0.1', cdpPort: '9444' });
     await manager.getPage({ cdpHost: '127.0.0.1', cdpPort: '9333' });
 
     expect(firstBrowser.disconnect).toHaveBeenCalledTimes(1);

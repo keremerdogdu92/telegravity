@@ -13,7 +13,7 @@ describe('Messages Bot Handler', () => {
       allowedUserId: '123',
       autoApprove: true,
       cdpHost: 'localhost',
-      cdpPort: '9222'
+      cdpPort: '9333'
     };
 
     const mockMsg = {

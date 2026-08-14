@@ -1,22 +1,25 @@
 {
   "name": "telegravity",
-  "version": "0.1.0",
-  "description": "Full remote control for Google Antigravity via Telegram",
+  "version": "1.0.0-rc.1",
+  "description": "Local-first Telegram control surface for Google Antigravity",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "test": "vitest run",
     "setup-shortcut": "node scripts/create-shortcut.js",
-    "doctor": "node scripts/doctor.js"
+    "doctor": "node scripts/doctor.js",
+    "check": "node scripts/check-repo.js"
   },
   "type": "commonjs",
   "keywords": [
     "antigravity",
     "telegram",
-    "bot",
     "remote-control",
-    "cdp"
+    "ai-agent",
+    "cdp",
+    "local-first",
+    "developer-tools"
   ],
   "license": "MIT",
   "dependencies": {
@@ -26,5 +29,16 @@
   },
   "devDependencies": {
     "vitest": "^4.1.10"
-  }
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/keremerdogdu92/telegravity.git"
+  },
+  "bugs": {
+    "url": "https://github.com/keremerdogdu92/telegravity/issues"
+  },
+  "homepage": "https://github.com/keremerdogdu92/telegravity#readme"
 }

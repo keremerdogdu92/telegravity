@@ -39,7 +39,7 @@ Her geliştirme veya hata düzeltme sürecinde kullanılan Superpowers yetenekle
 
 ### 6. Periyodik Canlı E2E (End-to-End) Test Disiplini
 - Birkaç fazda bir veya kritik mimari değişikliklerin ardından projenin uçtan uca (E2E) canlı testi gerçekleştirilir.
-- Canlı Antigravity masaüstü IDE bağlantısı (CDP port 9222), Telegram bot akışları, metin okuma ve interaktif buton/modal etkileşimleri gerçek ortamda doğrulanır.
+- Canlı Antigravity masaüstü IDE bağlantısı (CDP port 9333), Telegram bot akışları, metin okuma ve interaktif buton/modal etkileşimleri gerçek ortamda doğrulanır.
 - Sadece unit testlerin geçmesi yetmez; masaüstü uygulaması ve Telegram botunun canlıda %100 senkron çalıştığı kanıtlanır.
 
 ---

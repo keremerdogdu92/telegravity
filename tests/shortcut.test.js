@@ -14,7 +14,7 @@ describe('Desktop Shortcut Creator Script', () => {
     expect(fs.existsSync(result.projectBat)).toBe(true);
     const content = fs.readFileSync(result.projectBat, 'utf8');
     expect(content).toContain('scripts\\launch-telegravity.ps1');
-    expect(content).not.toContain('--remote-debugging-port=9222');
+    expect(content).not.toContain('--remote-debugging-port=9333');
 
     fs.rmSync(tempRoot, { recursive: true, force: true });
   });

@@ -1,142 +1,207 @@
-# 🚀 TeleGravity — Antigravity Telegram Remote Control Köprüsü
+# TeleGravity
 
-**TeleGravity**, bilgisayarınızda çalışan **Google Antigravity IDE** uygulamasını Telegram üzerinden uzaktan kontrol etmenizi, AI yanıtlarını canlı olarak okumanızı, proje sohbetlerini yönetmenizi ve onay mekanizmalarını yürütmenizi sağlayan modüler, güvenli ve metin odaklı bir köprü uygulamasıdır.
+**Control Google Antigravity from Telegram without moving your development environment to the cloud.**
 
----
+TeleGravity is a local-first, text-first control surface for Google Antigravity. Send prompts from your phone, stream visible agent progress and final responses, answer questions, handle approvals and terminal requests, switch projects/conversations, and keep using the normal Antigravity desktop UI at the same time.
 
-## ✨ Öne Çıkan Özellikler
+> TeleGravity mirrors only state that Antigravity visibly exposes. It does not attempt to recover hidden model chain-of-thought.
 
-* 📄 **Metin Odaklı İletişim (No Screenshot Spam):** Masaüstünden gelen AI yanıtları anında düz metin (Markdown/HTML) olarak Telegram'a aktarılır. Ekran görüntüsü yalnızca açıkça istenirse (`/screen`) çekilir.
-* ⚡ **Otomatik & Butonlu Onay Modu:** Komut veya terminal onaylarında (`Yes and Allow`, `Proceed` vb.) otomatik onay (`AUTO_APPROVE=true`) veya Telegram üzerinden butonlu onay alabilme.
-* 📂 **Proje & Konuşma Yönetimi (`/projects`):** Masaüstü sidebar'ındaki tüm projeleri ve alt sohbet geçmişlerini Telegram Inline Keyboard üzerinden listeleme, seçme ve yeni sohbet başlatma (`/new`).
-* 🏷️ **Telegram Supergroup Topic Eşleşmesi:** Her proje Telegram gruplarında otomatik bir Topic başlığı ile eşleşir. Topic başlığına yazılan mesajlar doğrudan ilgili projeye iletilir.
-* 🔄 **Canlı Yanıt Akışı (Streaming Updates):** AI yanıt üretirken 1.5 saniyelik periyotlarla Telegram mesajı canlı olarak güncellenir.
-* ❓ **Etkileşimli Soru Modali (Watcher):** Antigravity kullanıcılara çoklu seçimli soru sorduğunda Telegram'da interaktif radio/checkbox butonları belirir.
-* 🎙️ **Sesli Komut Desteği (Voice Commands):** Telegram üzerinden atılan sesli mesajlar OpenAI Whisper STT ile metne dönüştürülüp masaüstüne iletilir.
-* 💻 **Terminal & Git Diff Görünümü (`/terminal`, `/diff`):** Son terminal komut çıktıları veya git diff değişiklikleri Telegram'dan takip edilebilir.
-* 📄 **Artifact & Plan Okuyucu (`/artifacts`):** Projede oluşturulan plan ve rapor dosyaları okunabilir ve `▶️ Proceed` butonu ile akış devam ettirilebilir.
+[Türkçe README](README.tr.md)
 
----
+## Why TeleGravity?
 
-## 🏗️ Modüler Mimari
+- **Local-first:** the bridge connects to the Antigravity instance running on your machine through CDP.
+- **Text-first:** real responses return to Telegram; screenshots are explicit via `/screen`.
+- **Full interaction lifecycle:** prompts, streaming, visible thinking/activity, questions, approvals, terminal/tool requests and completion.
+- **Workspace-aware:** one Telegram forum topic per Antigravity project, plus one shared `Standalone` topic for projectless conversations.
+- **No hosted relay required:** Telegram is the transport; TeleGravity itself runs locally.
+- **Verified UI actions:** navigation and interaction paths report failures instead of pretending a click succeeded.
 
-God-File (tek dosyada birikmiş monolithic yapı) yasağı ilkesine uygun olarak proje 4 ana katmana ayrılmıştır:
+## Current feature set
 
+| Capability | Status |
+|---|---|
+| Text prompts + streamed responses | ✅ |
+| Visible agent activity / timeline | ✅ |
+| Questions and approvals | ✅ |
+| Terminal/tool Run / Skip | ✅ |
+| Dynamic projects and conversations | ✅ |
+| Project-scoped Telegram topics | ✅ |
+| Workspace / Agents / Inbox dashboards | ✅ |
+| Voice input through the same lifecycle | ✅ Optional OpenAI key + ffmpeg |
+| One-click Windows launcher | ✅ |
+| macOS/Linux launcher | 🧪 Experimental |
+| File-edit / plan activity | Capability-gated; depends on the current Antigravity UI |
+
+## Architecture
+
+```text
+Telegram text / voice
+        │
+        ▼
+Workspace topic context
+        │
+        ▼
+Antigravity navigation + verified input
+        │
+        ▼
+Persistent CDP session + state observer
+        │
+        ▼
+Structured agent state
+  ├─ activity / visible thinking
+  ├─ questions / approvals
+  ├─ terminal & tool requests
+  └─ final response
+        │
+        ▼
+Telegram streaming + dashboards
 ```
-src/
-├── bot/                # Telegram bot arayüzü, komutlar, callback ve mesaj işleyiciler
-│   ├── telegram.js     # Telegram Bot Instance
-│   ├── commands.js     # Bot komutları (/projects, /screen, /terminal vb.)
-│   ├── callbacks.js    # Inline keyboard callback handler'ları
-│   ├── messages.js     # Kullanıcı metin/ses mesaj işleyicisi
-│   └── middleware.js   # Yetkilendirme (Allowed User ID) kontrolü
-├── engine/             # Puppeteer/CDP bağlantısı ve DOM tarayıcıları
-│   ├── cdp.js          # Port 9222 Chrome DevTools Protocol bağlantısı
-│   ├── selectors.js    # DOM CSS seçiciler sözlüğü
-│   ├── actions.js      # DOM tıklama, odaklanma ve klavye hareketleri
-│   ├── scrapers.js     # Proje/Sohbet/Modal DOM kazıma araçları
-│   ├── text-reader.js  # Antigravity AI yanıtlarını metin okuyucu
-│   ├── watcher.js      # DOM değişiklik ve soru modali izleyici
-│   └── topics.js       # Telegram Forum Topic senkronizasyonu
-├── features/           # İş mantığı bileşenleri
-│   ├── projects.js     # Proje listeleme ve sohbet değiştirme
-│   ├── approvals.js    # Onay butonları mantığı
-│   ├── models.js       # AI model seçimi (Flash / Pro / Next)
-│   ├── artifacts.js    # Plan/Artifact dosyaları okuma
-│   ├── streaming.js    # Periyodik canlı metin akışı
-│   ├── voice.js        # Sesli komut (ffmpeg + Whisper)
-│   └── screenshots.js  # Anlık ekran görüntüsü servisi
-└── utils/              # Konfigürasyon, loglama ve yardımcı araçlar
-    ├── config.js       # .env konfigürasyon yükleyici
-    ├── logger.js       # Konsol loglama yardımcısı
-    ├── markdown.js     # Telegram HTML dönüştürücü
-    └── telegram-helpers.js # Uzun metin sayfalama ve ekran görüntüsü gönderici
-```
 
----
+The CDP session is persistent and self-healing. A `MutationObserver` supplies event-driven state changes with a heartbeat/recovery path, while conversation-scoped identities prevent callbacks and message events from colliding across chats.
 
-## 🚀 Hızlı Başlangıç
+## Requirements
 
-### 1. Gereksinimler
-- Node.js (v18+)
-- Antigravity Masaüstü Uygulaması
+- **Node.js 22.12.0 or newer**
+- Google Antigravity desktop application
+- Telegram bot token
+- Telegram user ID allowed to control the bot
+- Optional: Telegram forum/supergroup for project topics
+- Optional voice: `ffmpeg` and an OpenAI API key for transcription
 
-### 2. Kurulum
+## Quick start
+
 ```bash
 git clone https://github.com/keremerdogdu92/telegravity.git
 cd telegravity
-npm install
+npm ci
+cp .env.example .env
 ```
 
-### 3. Yapılandırma (`.env`)
-Kök dizinde bir `.env` dosyası oluşturun (`.env.example` dosyasından kopyalayabilirsiniz):
-```env
-TELEGRAM_BOT_TOKEN=YOUR_TELEGRAM_BOT_TOKEN
-ALLOWED_USER_ID=YOUR_TELEGRAM_USER_ID
-AUTO_APPROVE=true
-CDP_PORT=9222
-```
+Edit `.env` with your Telegram values, then run:
 
-### 4. Masaüstü Kısayolunu Oluşturma
-Tek bir komutla hem Antigravity IDE'yi uzaktan kumanda modunda (`port 9222`) hem de botu başlatacak masaüstü kısayolunu oluşturun:
 ```bash
-npm run setup-shortcut
-```
-*Bu komut Masaüstünüzde **`TeleGravity_Başlat.bat`** dosyasını oluşturacaktır.*
-
----
-
-## 💻 Kullanım
-
-### Masaüstü Kısayolu İle Çalıştırma (Önerilen)
-Masaüstündeki **`TeleGravity_Başlat.bat`** dosyasına çift tıklayın. Antigravity IDE port 9222 ile açılacak ve TeleGravity botu otomatik olarak bağlanacaktır.
-
-### Manuel Çalıştırma
-Antigravity masaüstü uygulamasını uzaktan kumanda portuyla başlatın:
-```bash
-# Windows PowerShell
-Start-Process "C:\Users\<Kullanıcı>\AppData\Local\Programs\Antigravity\Antigravity.exe" -ArgumentList "--remote-debugging-port=9222"
-```
-Ardından botu başlatın:
-```bash
+npm run doctor
 npm start
 ```
 
----
+## Configuration
 
-## 🤖 Telegram Bot Komutları
+```env
+TELEGRAM_BOT_TOKEN=YOUR_TELEGRAM_BOT_TOKEN_HERE
+ALLOWED_USER_ID=123456789
+TELEGRAM_FORUM_CHAT_ID=-1001234567890
+AUTO_APPROVE=false
+CDP_HOST=127.0.0.1
+CDP_PORT=9333
+LANG=tr
+OPENAI_API_KEY=
+```
 
-| Komut | Açıklama |
-|-------|----------|
-| `/projects` | Projeleri ve alt sohbet geçmişlerini listeler |
-| `/new` | Aktif projede yeni bir sohbet başlatır |
-| `/screen` | Antigravity masaüstünün anlık ekran görüntüsünü alır |
-| `/artifacts` | Oluşturulan son plan ve raporları görüntüler |
-| `/model` | AI Modeli değiştirir (Gemini Flash / Pro / Next) |
-| `/terminal` | Masaüstündeki son terminal çıktılarını gösterir |
-| `/diff` | Son git değişikliklerini (diff) gösterir |
-| `/status` | Bağlantı ve otomatik onay durumunu raporlar |
-| `/help` | Kullanım rehberini görüntüler |
+`TELEGRAM_BOT_TOKEN` and `ALLOWED_USER_ID` are required. `TELEGRAM_FORUM_CHAT_ID` enables project topics. `OPENAI_API_KEY` is only needed for voice transcription.
 
----
+## One-click launch
 
-## 🧪 Testler (TDD)
+### Windows
 
-Proje Test-Driven Development (TDD) disipliniyle geliştirilmiştir. Tüm modüller izolasyon testlerine sahiptir:
+```powershell
+npm run setup-shortcut
+```
+
+This creates a **TeleGravity** desktop shortcut. One click starts Antigravity with local CDP on port `9333`, starts the Telegram bot in the background, and avoids duplicate bot instances. You can continue using the Antigravity desktop UI normally.
+
+### macOS / Linux
 
 ```bash
+chmod +x scripts/launch-telegravity.sh
+./scripts/launch-telegravity.sh
+```
+If Antigravity is installed somewhere non-standard, set `ANTIGRAVITY_EXE` before running the shell launcher. Windows currently has the most tested launcher flow.
+
+## Telegram workspace model
+
+TeleGravity deliberately does **not** create one Telegram topic per conversation.
+
+```text
+Antigravity project A → Telegram topic A
+Antigravity project B → Telegram topic B
+Projectless chats      → one shared Standalone topic
+```
+
+Inside a project topic:
+
+- `/workspace` opens the control card.
+- `/conversations` lists only conversations belonging to that project.
+- `/new` opens a new conversation in that project.
+- Selecting a conversation persists it as the topic's active conversation.
+- A first message in a brand-new Antigravity conversation automatically binds the newly created conversation ID back to the Telegram topic.
+
+`/agents` shows live state only for the currently mounted conversation; background conversations are listed without inventing invisible state. `/inbox` collects visible questions, approvals, and tool requests that need attention.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `/workspace` | Topic control dashboard |
+| `/projects` | Discover projects and visible conversations |
+| `/conversations` | Conversations in the current topic scope |
+| `/new` | Start a conversation in the current scope |
+| `/agents` | Conversation/agent view + visible activity timeline |
+| `/inbox` | Questions, approvals and tool requests |
+| `/topics` | Synchronize Antigravity projects to Telegram topics |
+| `/screen` | Explicit screenshot |
+| `/model` | Model selector when detectable |
+| `/terminal` | Visible terminal output when detectable |
+| `/diff` | Visible diff when detectable |
+| `/status` | Connection/approval status |
+| `/help` | Command help |
+
+## Diagnostics
+
+`npm run doctor` is the first troubleshooting command. It validates Telegram credentials without printing them, checks the forum configuration, verifies CDP reachability and the Antigravity renderer, then reports currently detectable UI capabilities.
+
+```bash
+npm run doctor
+npm run check
+npm test
+npm audit --audit-level=high
+```
+
+## Security model
+
+- `.env` is ignored and should never be committed.
+- Only `ALLOWED_USER_ID` is authorized to control the bot.
+- Keep CDP on the local machine; do not intentionally expose port `9333` to untrusted networks.
+- New installations default to `AUTO_APPROVE=false`.
+- Terminal/tool actions are modeled separately from ordinary approval actions.
+- TeleGravity does not require a hosted relay or access to your Git repository credentials.
+
+See [SECURITY.md](SECURITY.md) for reporting guidance.
+
+## Development
+
+```bash
+npm ci
+npm run check
 npm test
 ```
-*19 birim testi %100 başarı oranıyla çalışmaktadır.*
 
----
+The test suite uses isolated fixtures/mocks and requires no Telegram or Antigravity credentials. Live integration work should also be checked with `npm run doctor` and a disposable conversation before merging.
 
-## 🛡️ Güvenlik
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
 
-- **Yetkilendirme:** Yalnızca `.env` dosyasında tanımlanan `ALLOWED_USER_ID` sahibi kullanıcı botu ve komutları kullanabilir. Yetkisiz istekler engellenir.
-- **Port İzolasyonu:** CDP bağlantısı varsayılan olarak yalnızca yerel bilgisayara (`127.0.0.1:9222`) bağlıdır.
+## Known limitations
 
----
+- Antigravity is a UI-driven integration; upstream DOM changes can temporarily disable individual capabilities.
+- Only the active/mounted Antigravity conversation exposes trustworthy live state. TeleGravity does not fabricate background-agent progress.
+- Question, approval, terminal, plan and file-edit capabilities are reported only when their UI contracts are detectable.
+- Voice transcription currently depends on an OpenAI API key and local `ffmpeg`.
+- macOS/Linux launch automation is newer and less exercised than Windows.
 
-## 📄 Lisans
-MIT License.
+## Roadmap
+
+The v1 roadmap focuses on compatibility diagnostics, richer visible agent events, integration fixtures, and public release polish without expanding into hosted SaaS, generic IDE support, or a public web mirror.
+
+## License
+
+[MIT](LICENSE)

@@ -4,7 +4,7 @@ import { registerCallbacks } from '../src/bot/callbacks.js';
 describe('Callbacks Handler', () => {
   let mockBot;
   let callbackHandler;
-  const mockConfig = { allowedUserId: '123', cdpHost: 'localhost', cdpPort: '9222' };
+  const mockConfig = { allowedUserId: '123', cdpHost: 'localhost', cdpPort: '9333' };
 
   beforeEach(() => {
     mockBot = {
