@@ -10,7 +10,8 @@
     "setup-shortcut": "node scripts/create-shortcut.js",
     "doctor": "node scripts/doctor.js",
     "check": "node scripts/check-repo.js",
-    "setup": "node scripts/setup.js"
+    "setup": "node scripts/setup.js",
+    "release-check": "node scripts/release-check.js"
   },
   "type": "commonjs",
   "keywords": [

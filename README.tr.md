@@ -20,6 +20,9 @@ TeleGravity, Antigravity masaüstü uygulaması için local-first ve text-first 
 - Aynı lifecycle üzerinden voice input
 - Tek tık Windows launcher
 - `npm run doctor` ile bağlantı ve capability teşhisi
+- `npm run setup` first-run kurulum sihirbazı
+- `/pause`, `/resume`, `/stop` acil kontrol komutları
+- 5'li sayfalarda güvenli Agent Supervisor taraması
 
 ## Gereksinimler
 
@@ -35,10 +38,12 @@ TeleGravity, Antigravity masaüstü uygulaması için local-first ve text-first 
 git clone https://github.com/keremerdogdu92/telegravity.git
 cd telegravity
 npm ci
-cp .env.example .env
+npm run setup
 ```
 
-`.env` içindeki Telegram değerlerini doldur:
+Kurulum sihirbazı Telegram botunu ve opsiyonel forumu doğrular, secret değerlerini loglamadan `.env` oluşturur, desteklenen platformda launcher/shortcut kurar ve doctor çalıştırır. Mevcut `.env` izinsiz ezilmez.
+
+Manuel yapılandırma gerekirse `.env` örneği:
 
 ```env
 TELEGRAM_BOT_TOKEN=YOUR_TELEGRAM_BOT_TOKEN_HERE
@@ -83,7 +88,7 @@ Bir proje topic'i içinde:
 - Seçilen conversation topic'in aktif conversation'ı olarak saklanır.
 - Yeni sohbetin ilk mesajından sonra oluşan gerçek Antigravity UUID'si otomatik olarak topic'e bağlanır.
 
-`/agents` yalnız görünür/mounted conversation için canlı state gösterir; arka plandaki conversation'lar için görünmeyen state uydurmaz. `/inbox` ise soru, approval ve tool taleplerini tek yerde toplar.
+`/agents` güvenli **Agent Supervisor** kullanır: conversation'ları beşli sayfalarda, yalnız Antigravity idle iken sırayla mount eder, normalized state snapshot alır ve başlangıçtaki UI seçimini geri getirir. Bir execution aktifleşirse taramayı erteler. `/inbox` ise görünür soru, approval ve tool taleplerini tek yerde toplar.
 
 ## Komutlar
 
@@ -100,6 +105,9 @@ Bir proje topic'i içinde:
 | `/model` | Detect edilebildiğinde model seçici |
 | `/terminal` | Görünür terminal çıktısı |
 | `/diff` | Görünür diff |
+| `/pause` | Yeni Telegram promptlarını geçici durdurur |
+| `/resume` | Yeni Telegram promptlarını tekrar açar |
+| `/stop` | Görünür aktif Antigravity execution'ını durdurur |
 | `/status` | Bağlantı ve approval durumu |
 | `/help` | Yardım |
 
@@ -112,6 +120,7 @@ npm run doctor
 npm run check
 npm test
 npm audit --audit-level=high
+npm run release-check
 ```
 `npm run doctor` credential değerlerini yazdırmadan Telegram, forum, CDP, Antigravity renderer ve mevcut UI capability'lerini kontrol eder.
 
@@ -125,6 +134,8 @@ npm audit --audit-level=high
 - Hosted relay gerekmez.
 
 Detaylar için [SECURITY.md](SECURITY.md).
+
+Detaylı doğrulama için [Compatibility Matrix](docs/COMPATIBILITY.md), public demo akışı için [Demo Guide](docs/DEMO.md).
 
 ## Bilinen sınırlamalar
 

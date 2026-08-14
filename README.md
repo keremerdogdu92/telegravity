@@ -16,6 +16,8 @@ TeleGravity is a local-first, text-first control surface for Google Antigravity.
 - **Workspace-aware:** one Telegram forum topic per Antigravity project, plus one shared `Standalone` topic for projectless conversations.
 - **No hosted relay required:** Telegram is the transport; TeleGravity itself runs locally.
 - **Verified UI actions:** navigation and interaction paths report failures instead of pretending a click succeeded.
+- **Safe Agent Supervisor:** background conversations are inspected in bounded pages only while Antigravity is idle, then the original UI selection is restored.
+- **Emergency controls:** pause/resume new Telegram prompts and stop the currently visible Antigravity execution from the phone.
 
 ## Current feature set
 
@@ -28,6 +30,9 @@ TeleGravity is a local-first, text-first control surface for Google Antigravity.
 | Dynamic projects and conversations | ✅ |
 | Project-scoped Telegram topics | ✅ |
 | Workspace / Agents / Inbox dashboards | ✅ |
+| Safe paginated Agent Supervisor | ✅ |
+| Pause / Resume / Stop controls | ✅ |
+| First-run setup wizard | ✅ |
 | Voice input through the same lifecycle | ✅ Optional OpenAI key + ffmpeg |
 | One-click Windows launcher | ✅ |
 | macOS/Linux launcher | 🧪 Experimental |
@@ -137,7 +142,7 @@ Inside a project topic:
 - Selecting a conversation persists it as the topic's active conversation.
 - A first message in a brand-new Antigravity conversation automatically binds the newly created conversation ID back to the Telegram topic.
 
-`/agents` shows live state only for the currently mounted conversation; background conversations are listed without inventing invisible state. `/inbox` collects visible questions, approvals, and tool requests that need attention.
+`/agents` uses the **Agent Supervisor**: it scans conversations in bounded pages of five, mounts each conversation only while Antigravity is idle, snapshots normalized state, and restores the original UI selection. If an execution becomes active, scanning is deferred rather than disturbing the running task. `/inbox` collects visible questions, approvals, and tool requests that need attention.
 
 ## Commands
 
@@ -154,6 +159,9 @@ Inside a project topic:
 | `/model` | Model selector when detectable |
 | `/terminal` | Visible terminal output when detectable |
 | `/diff` | Visible diff when detectable |
+| `/pause` | Pause acceptance of new Telegram prompts |
+| `/resume` | Resume new Telegram prompts |
+| `/stop` | Stop the currently visible Antigravity execution |
 | `/status` | Connection/approval status |
 | `/help` | Command help |
 
@@ -166,6 +174,7 @@ npm run doctor
 npm run check
 npm test
 npm audit --audit-level=high
+npm run release-check
 ```
 
 ## Security model
@@ -189,7 +198,7 @@ npm test
 
 The test suite uses isolated fixtures/mocks and requires no Telegram or Antigravity credentials. Live integration work should also be checked with `npm run doctor` and a disposable conversation before merging.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md), the [compatibility matrix](docs/COMPATIBILITY.md), and the [demo guide](docs/DEMO.md).
 
 ## Known limitations
 

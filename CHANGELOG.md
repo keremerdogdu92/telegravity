@@ -14,6 +14,10 @@ All notable TeleGravity changes will be documented here.
 - Voice input through the same response lifecycle.
 - One-click Windows launcher and experimental macOS/Linux launcher.
 - `npm run doctor` compatibility diagnostics.
+- First-run `npm run setup` wizard with safe `.env` handling and Telegram/forum verification.
+- Emergency `/pause`, `/resume`, and `/stop` controls.
+- Safe paginated Agent Supervisor with execution-aware deferral and UI selection restore.
+- Compatibility matrix, demo guide, and `npm run release-check` release gate.
 
 ### Changed
 - Agent events and message identities are conversation-scoped.
