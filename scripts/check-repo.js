@@ -21,7 +21,8 @@ try {
 
 if (tracked.includes('.env')) failures.push('.env must never be tracked');
 const forbidden = [/CDP_PORT=9222/, /remote-debugging-port=9222/, /C:\\Users\\[^<]/];
-for (const file of tracked.filter((name) => /\.(js|md|json|ps1|bat|yml|yaml)$/.test(name))) {
+const scanned = tracked.filter((name) => name !== 'scripts/check-repo.js' && /\.(js|md|json|ps1|bat|yml|yaml)$/.test(name));
+for (const file of scanned) {
   let text = '';
   try { text = fs.readFileSync(path.join(root, file), 'utf8'); } catch { continue; }
   for (const pattern of forbidden) if (pattern.test(text)) failures.push(`${file}: legacy/private path pattern ${pattern}`);
