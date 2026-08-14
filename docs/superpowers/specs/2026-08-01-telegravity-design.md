@@ -10,12 +10,12 @@
 |---|---|
 | **Proje Adı** | TeleGravity |
 | **Repo Adı** | `telegravity` |
-| **Konum** | `C:\Users\USER\.gemini\antigravity\scratch\antigravity_telegram_bot\` |
+| **Konum** | `<repo-root>` |
 | **Dil** | İngilizce öncelikli, Türkçe destek |
 | **Lisans** | MIT |
 | **Motor** | Node.js + Puppeteer (CDP) + Telegram Bot API |
-| **CDP Port** | 9222 |
-| **Antigravity Exe** | `C:\Users\USER\AppData\Local\Programs\Antigravity\Antigravity.exe` |
+| **CDP Port** | 9333 |
+| **Antigravity Exe** | `%LOCALAPPDATA%\Programs\Antigravity\Antigravity.exe` |
 
 ---
 
@@ -41,7 +41,7 @@ B (Görsel Kumanda & GUI) → C (Çoklu Proje / Topic Desteği) → A (SDK Headl
 
 ### 4. Telegram Forum Topics (Proje Hiyerarşisi)
 - Bot, bir **Telegram Supergroup (Forum Mode)** içinde çalışır.
-- Her Antigravity projesi (Fisora, Medikal-Production vb.) otomatik olarak bir **Topic** olur.
+- Her Antigravity projesi (frontend, backend vb.) otomatik olarak bir **Topic** olur.
 - Kullanıcı hangi Topic'e yazarsa, bot masaüstünde o projeyi aktif yapar.
 - `#Genel` Topic'i bot komutları ve durum bilgisi için kullanılır.
 

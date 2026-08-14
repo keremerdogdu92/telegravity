@@ -8,12 +8,12 @@ describe('topic dashboard', () => {
   it('renders project context, active conversation and control buttons', () => {
     const view = buildTopicDashboard({
       type: 'project',
-      projectName: 'Fisora',
+      projectName: 'Project Alpha',
       activeConversationId: 'abc',
       activeConversationTitle: 'Auth refactor'
     }, { status: 'waiting_tool' });
 
-    expect(view.text).toContain('Fisora');
+    expect(view.text).toContain('Project Alpha');
     expect(view.text).toContain('Auth refactor');
     expect(view.text).toContain('Needs tool action');
     expect(view.keyboard.flat().map((item) => item.callback_data)).toEqual([
