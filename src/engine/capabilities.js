@@ -12,8 +12,10 @@ async function detectCapabilities(page) {
     return {
       connected: true,
       composer: exists('[aria-label="Message input"][contenteditable="true"]'),
-      sendControl: exists('[data-testid="send-button"], button[aria-label="Send message"]'),
+      sendControl: exists('[data-testid="send-button"], button[aria-label="Send message"]') || exists('[aria-label="Message input"][contenteditable="true"]'),
       conversationView: exists('[data-testid="conversation-view"]'),
+      responseReader: count('[aria-label="Agent response"]') > 0,
+      projectRows: Array.from(document.querySelectorAll('button')).filter((node) => node.classList.contains('group/headerbtn')).length,
       conversationIds: count('[data-testid="conversation-row-sidebar"][data-cascade-id]'),
       projectSection: Array.from(document.querySelectorAll('[data-testid="section-header"]')).some((node) => (node.textContent || '').trim().toLowerCase() === 'projects'),
       liveActivity: exists('[data-testid="agent-loading"]'),
