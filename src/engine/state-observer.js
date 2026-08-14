@@ -1,4 +1,4 @@
-﻿// src/engine/state-observer.js
+// src/engine/state-observer.js
 // Bridges Antigravity DOM mutations into deduplicated structured state events and self-heals the injected observer with a lightweight heartbeat.
 
 const { defaultSessionManager } = require('./session-manager');
@@ -17,10 +17,12 @@ class AgentStateObserver {
     this.lastSignature = null;
     this.bindingPages = new WeakSet();
     this.pullInFlight = false;
+    this.pullPending = false;
   }
 
   async _publishCurrentState() {
-    if (!this.running || this.pullInFlight || !this.page) return;
+    if (!this.running || !this.page) return;
+    if (this.pullInFlight) { this.pullPending = true; return; }
     this.pullInFlight = true;
     try {
       const state = await this.extractState(this.page);
@@ -36,6 +38,10 @@ class AgentStateObserver {
       }
     } finally {
       this.pullInFlight = false;
+      if (this.pullPending && this.running) {
+        this.pullPending = false;
+        queueMicrotask(() => this._publishCurrentState().catch(() => {}));
+      }
     }
   }
 
@@ -62,7 +68,7 @@ class AgentStateObserver {
         clearTimeout(window.__TELEGRAVITY_STATE_TIMER);
         window.__TELEGRAVITY_STATE_TIMER = setTimeout(() => {
           Promise.resolve(window.__telegravityStateChanged?.()).catch(() => {});
-        }, 120);
+        }, 75);
       };
 
       const observer = new MutationObserver(notify);
@@ -120,6 +126,7 @@ class AgentStateObserver {
     }
     this.page = null;
     this.lastSignature = null;
+    this.pullPending = false;
   }
 }
 
