@@ -1,4 +1,4 @@
-﻿// src/engine/actions.js
+// src/engine/actions.js
 // Performs verified Antigravity UI actions through Puppeteer while preferring stable semantic selectors and native Chromium input events.
 
 const selectors = require('./selectors');
@@ -79,8 +79,30 @@ async function clickSidebarItem(page, textSnippet) {
   }, textSnippet, selectors.SIDEBAR);
 }
 
+
+async function stopExecution(page) {
+  if (!page) return { ok: false, code: 'NO_PAGE' };
+  try {
+    const result = await page.evaluate(() => {
+      const buttons = Array.from(document.querySelectorAll('button,[role="button"]'));
+      const candidates = buttons.filter((button) => {
+        const aria = (button.getAttribute('aria-label') || '').trim().toLowerCase();
+        return aria === 'stop execution' && !button.disabled;
+      });
+      const visible = candidates.filter((button) => button.offsetParent !== null);
+      const target = visible.at(-1) || candidates.at(-1);
+      if (!target) return { ok: false, code: 'STOP_CONTROL_NOT_FOUND' };
+      target.click();
+      return { ok: true, action: 'stop-execution' };
+    });
+    return result || { ok: false, code: 'STOP_FAILED' };
+  } catch (error) {
+    return { ok: false, code: 'STOP_FAILED', message: error?.message || String(error) };
+  }
+}
+
 function wait(ms) {
   return new Promise(r => setTimeout(r, ms));
 }
 
-module.exports = { typeAndSend, clickButtonByIndex, clickSidebarItem, wait };
+module.exports = { typeAndSend, stopExecution, clickButtonByIndex, clickSidebarItem, wait };

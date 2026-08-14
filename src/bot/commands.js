@@ -8,6 +8,8 @@ const { showAgents, showInbox } = require('../features/dashboard');
 const { discoverNavigation } = require('../engine/navigation');
 const { syncWorkspaceTopics } = require('../engine/topics');
 const { showTopicDashboard } = require('../features/topic-dashboard');
+const { stopExecution } = require('../engine/actions');
+const { pausePrompts, resumePrompts, getControlState } = require('../engine/control-state');
 
 function registerCommands(bot, config) {
   bot.setMyCommands([
@@ -129,6 +131,26 @@ function registerCommands(bot, config) {
     });
     const { sendLongText } = require('../utils/telegram-helpers');
     await sendLongText(bot, chatId, `🔍 **Son Git Diff:**\n\n\`\`\`\n${res.error || res}\n\`\`\``);
+  });
+
+
+  bot.onText(/\/pause/, async (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
+    pausePrompts();
+    await bot.sendMessage(msg.chat.id, '?? TeleGravity paused. New text/voice prompts are blocked; approvals and inbox actions remain available.', { message_thread_id: msg.message_thread_id });
+  });
+
+  bot.onText(/\/resume/, async (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
+    resumePrompts();
+    await bot.sendMessage(msg.chat.id, '?? TeleGravity resumed. New prompts are accepted again.', { message_thread_id: msg.message_thread_id });
+  });
+
+  bot.onText(/\/stop/, async (msg) => {
+    if (!isAuthorized(msg.from.id, config)) return;
+    const result = await withPage(config, async (page) => stopExecution(page));
+    const ok = !result?.error && result?.ok === true;
+    await bot.sendMessage(msg.chat.id, ok ? '?? Stop sent to the active Antigravity execution.' : '?? No stoppable Antigravity execution is visible right now.', { message_thread_id: msg.message_thread_id });
   });
 
   bot.onText(/\/status/, async (msg) => {

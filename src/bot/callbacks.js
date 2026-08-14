@@ -10,6 +10,8 @@ const { withPage } = require('../engine/cdp');
 const { showTopicDashboard } = require('../features/topic-dashboard');
 const { listTopicConversations, startNewConversation } = require('../features/projects');
 const { showAgents, showInbox } = require('../features/dashboard');
+const { pausePrompts, resumePrompts } = require('../engine/control-state');
+const { stopExecution } = require('../engine/actions');
 
 function registerCallbacks(bot, config) {
   bot.on('callback_query', async (query) => {
@@ -47,6 +49,18 @@ function registerCallbacks(bot, config) {
       if (action === 'inbox' || action === 'inbox-refresh') {
         await showInbox(bot, chatId, config, { message_thread_id: msg.message_thread_id }, action.endsWith('refresh') ? msg.message_id : null);
         await bot.answerCallbackQuery(query.id).catch(() => {});
+        return;
+      }
+      if (action === 'control-pause' || action === 'control-resume') {
+        if (action === 'control-pause') pausePrompts(); else resumePrompts();
+        await showTopicDashboard(bot, msg, config, msg.message_id);
+        await bot.answerCallbackQuery(query.id, { text: action === 'control-pause' ? 'TeleGravity paused.' : 'TeleGravity resumed.' }).catch(() => {});
+        return;
+      }
+      if (action === 'control-stop') {
+        const res = await withPage(config, async (page) => stopExecution(page));
+        const ok = !res?.error && res?.ok === true;
+        await bot.answerCallbackQuery(query.id, { text: ok ? 'Stop sent to Antigravity.' : 'No stoppable execution is visible.' }).catch(() => {});
         return;
       }
     }

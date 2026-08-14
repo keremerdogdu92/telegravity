@@ -16,8 +16,9 @@ describe('topic dashboard', () => {
     expect(view.text).toContain('Project Alpha');
     expect(view.text).toContain('Auth refactor');
     expect(view.text).toContain('Needs tool action');
+    expect(view.text).toContain('Accepting prompts');
     expect(view.keyboard.flat().map((item) => item.callback_data)).toEqual([
-      'topic:conversations', 'topic:new', 'topic:inbox', 'topic:agents', 'topic:dashboard'
+      'topic:conversations', 'topic:new', 'topic:inbox', 'topic:agents', 'topic:control-pause', 'topic:control-stop', 'topic:dashboard'
     ]);
   });
 });

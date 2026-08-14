@@ -5,6 +5,7 @@ const { withPage } = require('../engine/cdp');
 const { openProject, openConversation, discoverNavigation } = require('../engine/navigation');
 const { extractAgentState } = require('../engine/state-extractor');
 const { getTopicContext } = require('../engine/topics');
+const { getControlState } = require('../engine/control-state');
 
 function statusLabel(status) {
   return ({
@@ -18,14 +19,16 @@ function statusLabel(status) {
 }
 
 function buildTopicDashboard(context, state = null) {
+  const controls = getControlState();
   const label = context?.type === 'project' ? `📁 ${context.projectName}` : '💬 Standalone';
   const active = context?.activeConversationTitle || 'Not selected';
   const stateText = context?.activeConversationId && state ? statusLabel(state.status) : '⚪ Select a conversation';
   return {
-    text: `${label}\n\nActive conversation:\n${active}\n\nStatus: ${stateText}`,
+    text: `${label}\n\nActive conversation:\n${active}\n\nStatus: ${stateText}\nBridge: ${controls.paused ? 'Paused' : 'Accepting prompts'}`,
     keyboard: [
       [{ text: '💬 Conversations', callback_data: 'topic:conversations' }, { text: '➕ New', callback_data: 'topic:new' }],
       [{ text: '📥 Inbox', callback_data: 'topic:inbox' }, { text: '🤖 Agents', callback_data: 'topic:agents' }],
+      [{ text: controls.paused ? 'Resume' : 'Pause', callback_data: controls.paused ? 'topic:control-resume' : 'topic:control-pause' }, { text: 'Stop', callback_data: 'topic:control-stop' }],
       [{ text: '🔄 Refresh', callback_data: 'topic:dashboard' }]
     ]
   };

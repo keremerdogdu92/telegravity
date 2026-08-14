@@ -6,6 +6,7 @@ const { openProject, openConversation, discoverNavigation } = require('../engine
 const { handleVoiceMessage } = require('../features/voice');
 const { getTopicContext, setActiveConversation } = require('../engine/topics');
 const { runPromptLifecycle } = require('../features/response-lifecycle');
+const { getControlState } = require('../engine/control-state');
 
 async function activateTopicContext(config, context) {
   if (!context) return { ok: true };
@@ -34,8 +35,13 @@ async function activateTopicContext(config, context) {
   });
 }
 
-async function handleUserMessage(bot, msg, config) {
+async function handleUserMessage(bot, msg, config, deps = {}) {
   const chatId = msg.chat.id;
+  const controlState = deps.getControlState || getControlState;
+  if (controlState().paused) {
+    await bot.sendMessage(chatId, 'TeleGravity is paused. Use /resume to accept new prompts again.', { message_thread_id: msg.message_thread_id });
+    return;
+  }
   const context = msg.message_thread_id ? getTopicContext(msg.message_thread_id) : null;
   if (context && !context.activeConversationId && !context.pendingNewConversation) {
     const label = context.type === 'project' ? 'project' : 'standalone';
