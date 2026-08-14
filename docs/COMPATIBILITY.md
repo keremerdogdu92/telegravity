@@ -1,6 +1,6 @@
 # TeleGravity Compatibility Matrix
 
-This document describes what is actively validated for the current `v1.0.0-rc.1` line and what remains capability-gated by Antigravity's UI.
+This document describes what is actively validated for the current `v1.0.0` line and what remains capability-gated by Antigravity's UI.
 
 ## Runtime validation
 

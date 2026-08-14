@@ -1,6 +1,6 @@
 # TeleGravity Demo Guide
 
-This is the recommended public demo flow for `v1.0.0-rc.1`. It is designed to show real product behavior without exposing credentials, private source code, or hidden model reasoning.
+This is the recommended public demo flow for `v1.0.0`. It is designed to show real product behavior without exposing credentials, private source code, or hidden model reasoning.
 
 ## Before recording
 

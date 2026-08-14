@@ -4,6 +4,8 @@ All notable TeleGravity changes will be documented here.
 
 ## Unreleased
 
+## 1.0.0 - 2026-08-14
+
 ### Added
 - Persistent self-healing CDP session management.
 - Event-driven response lifecycle with Telegram streaming updates.
