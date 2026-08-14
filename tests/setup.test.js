@@ -11,7 +11,7 @@ function tempRoot() {
 }
 
 const answers = {
-  token: '123456:secret-token',
+  token: 'test-secret-token',
   allowedUserId: '123456789',
   forumChatId: '-1001234567890',
   autoApprove: false,
@@ -45,7 +45,7 @@ describe('first-run setup', () => {
     });
 
     const env = fs.readFileSync(path.join(root, '.env'), 'utf8');
-    expect(env).toContain('TELEGRAM_BOT_TOKEN=123456:secret-token');
+    expect(env).toContain('TELEGRAM_BOT_TOKEN=test-secret-token');
     expect(logs.join('\n')).not.toContain('secret-token');
     expect(validateTelegram).toHaveBeenCalledTimes(1);
     expect(createShortcut).toHaveBeenCalledTimes(1);
