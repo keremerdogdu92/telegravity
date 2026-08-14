@@ -75,13 +75,14 @@ The CDP session is persistent and self-healing. A `MutationObserver` supplies ev
 git clone https://github.com/keremerdogdu92/telegravity.git
 cd telegravity
 npm ci
-cp .env.example .env
+npm run setup
 ```
 
-Edit `.env` with your Telegram values, then run:
+The setup wizard verifies your Telegram bot and optional forum, writes `.env` without printing secrets, creates the launcher/desktop shortcut where supported, and runs the compatibility doctor. If `.env` already exists, setup refuses to overwrite it unless you explicitly run `npm run setup -- --overwrite`.
+
+After setup, use the desktop shortcut or run:
 
 ```bash
-npm run doctor
 npm start
 ```
 

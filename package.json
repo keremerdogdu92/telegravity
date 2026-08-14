@@ -9,7 +9,8 @@
     "test": "vitest run",
     "setup-shortcut": "node scripts/create-shortcut.js",
     "doctor": "node scripts/doctor.js",
-    "check": "node scripts/check-repo.js"
+    "check": "node scripts/check-repo.js",
+    "setup": "node scripts/setup.js"
   },
   "type": "commonjs",
   "keywords": [
