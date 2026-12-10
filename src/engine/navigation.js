@@ -25,11 +25,9 @@ async function discoverNavigation(page) {
   await revealAllProjects(page);
   const raw = await page.evaluate(() => {
     const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
-    const sidebar = document.querySelector('[aria-label="Sidebar"]') || document.querySelector('aside') || document.body;
+    const sidebar = document.querySelector('[aria-label="Sidebar"], [data-testid="conversation-list-sidebar"]') || document.querySelector('aside') || document.body;
     const projectHeader = Array.from(sidebar.querySelectorAll('[data-testid="section-header"]'))
       .find((node) => clean(node.textContent).toLowerCase() === 'projects');
-    const projectRootItem = projectHeader?.closest('div.bg-sidebar') || projectHeader?.parentElement;
-    const root = projectRootItem?.parentElement || sidebar;
     const projects = [];
     const conversations = [];
     let currentProject = null;
@@ -50,32 +48,38 @@ async function discoverNavigation(page) {
       });
     };
 
-    if (projectHeader) {
-      for (const item of Array.from(root.children || [])) {
-        const sectionHeader = item.querySelector?.('[data-testid="section-header"]');
-        const sectionName = clean(sectionHeader?.textContent).toLowerCase();
-        if (sectionName === 'projects') {
-          currentProject = null;
-          inStandalone = false;
+    const hasModernProjects = Boolean(sidebar.querySelector('[data-testid="project-header"]'));
+    if (projectHeader || hasModernProjects) {
+      const ordered = Array.from(sidebar.querySelectorAll(
+        '[data-testid="section-header"], [data-testid="project-header"], button.group\\/headerbtn, [data-testid*="project-row"], [aria-label^="Project:"], [data-testid="conversation-row-sidebar"]'
+      ));
+      for (const node of ordered) {
+        const testId = node.getAttribute('data-testid') || '';
+        if (testId === 'section-header') {
+          const sectionName = clean(node.textContent).toLowerCase();
+          if (sectionName === 'projects') {
+            currentProject = null;
+            inStandalone = false;
+          } else if (sectionName === 'conversations' || sectionName === 'outside of project') {
+            currentProject = null;
+            inStandalone = true;
+          }
           continue;
         }
-        if (sectionName === 'conversations') {
-          currentProject = null;
-          inStandalone = true;
+        if (testId === 'conversation-row-sidebar') {
+          pushConversationRow(node);
           continue;
         }
-
-        const projectButton = item.querySelector?.('button.group\\/headerbtn') ||
-          item.querySelector?.('[data-testid*="project-row"], [data-testid="project-row-sidebar"], [aria-label^="Project:"]');
-        if (projectButton && projectButton.getAttribute('data-testid') !== 'sidebar-add-project-button') {
-          const name = projectButton.getAttribute('aria-label')?.replace(/^Project:\s*/i, '') || clean(projectButton.textContent);
-          if (name && !projects.some((entry) => entry.name === name)) projects.push({ name });
-          currentProject = name || null;
-          inStandalone = false;
-          continue;
+        if (testId === 'sidebar-add-project-button') continue;
+        const nameNode = node.querySelector?.('[data-testid="project-header-name"]');
+        const name = clean(nameNode?.textContent)
+          || node.getAttribute('aria-label')?.replace(/^Project:\s*/i, '')
+          || clean(node.textContent);
+        if (name && !projects.some((entry) => entry.name === name)) {
+          projects.push({ name });
         }
-
-        pushConversationRow(item.querySelector?.('[data-testid="conversation-row-sidebar"]'));
+        currentProject = name || null;
+        inStandalone = false;
       }
     } else {
       for (const row of Array.from(sidebar.querySelectorAll('[data-testid="conversation-row-sidebar"]'))) {
@@ -107,9 +111,10 @@ async function openProject(page, projectName) {
   await revealAllProjects(page);
   return page.evaluate((name) => {
     const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
-    const candidates = Array.from(document.querySelectorAll('button.group\\/headerbtn, [data-testid*="project-row"], [aria-label^="Project:"]'));
+    const candidates = Array.from(document.querySelectorAll('[data-testid="project-header"], button.group\\/headerbtn, [data-testid*="project-row"], [aria-label^="Project:"]'));
     const target = candidates.find((node) => {
-      const label = node.getAttribute('aria-label')?.replace(/^Project:\s*/i, '') || clean(node.textContent);
+      const nameNode = node.querySelector?.('[data-testid="project-header-name"]');
+      const label = clean(nameNode?.textContent) || node.getAttribute('aria-label')?.replace(/^Project:\s*/i, '') || clean(node.textContent);
       return label === name;
     });
     if (!target) return { ok: false, code: 'PROJECT_NOT_FOUND' };
@@ -119,14 +124,25 @@ async function openProject(page, projectName) {
   }, projectName);
 }
 
-async function startNewConversation(page) {
+async function startNewConversation(page, projectName = null) {
   if (!page) return { ok: false, code: 'PAGE_UNAVAILABLE' };
-  return page.evaluate(() => {
+  return page.evaluate((targetProject) => {
+    const clean = (value) => (value || '').replace(/\s+/g, ' ').trim();
+    if (targetProject) {
+      const headers = Array.from(document.querySelectorAll('[data-testid="project-header"]'));
+      const header = headers.find((node) => clean(node.querySelector('[data-testid="project-header-name"]')?.textContent || node.textContent) === targetProject);
+      const container = header?.closest('[data-testid="project-header-container"]') || header?.parentElement;
+      const projNewBtn = container?.querySelector('a[aria-label="New Conversation in Project"], button[aria-label="New Conversation in Project"]');
+      if (projNewBtn) {
+        projNewBtn.click();
+        return { ok: true, action: 'new-conversation', projectName: targetProject };
+      }
+    }
     const button = document.querySelector('[data-testid="new-conversation-button"]') || document.querySelector('[aria-label="New Conversation"]');
     if (!button) return { ok: false, code: 'NEW_CONVERSATION_NOT_FOUND' };
     button.click();
     return { ok: true, action: 'new-conversation' };
-  });
+  }, projectName);
 }
 
 async function openConversationHistory(page) {

@@ -77,7 +77,7 @@ async function handleProjectCallback(bot, query, config, deps = {}) {
         await openConversationHistory(page).catch(() => null);
         await sleep(120);
       }
-      const created = await openNewConversation(page);
+      const created = await openNewConversation(page, context?.type === 'project' ? context.projectName : null);
       if (!created?.ok) return created;
       await sleep(300);
       const nav = await discoverNavigation(page);
@@ -174,7 +174,7 @@ async function startNewConversation(bot, msgOrChatId, config) {
       await openConversationHistory(page).catch(() => null);
       await wait(120);
     }
-    const created = await openNewConversation(page);
+    const created = await openNewConversation(page, context?.type === 'project' ? context.projectName : null);
     if (!created?.ok) return created;
     await wait(300);
     const nav = await discoverNavigation(page);

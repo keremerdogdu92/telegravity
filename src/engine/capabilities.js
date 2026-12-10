@@ -15,7 +15,7 @@ async function detectCapabilities(page) {
       sendControl: exists('[data-testid="send-button"], button[aria-label="Send message"]') || exists('[aria-label="Message input"][contenteditable="true"]'),
       conversationView: exists('[data-testid="conversation-view"]'),
       responseReader: count('[data-testid="agent-response"], [aria-label="Agent response"]') > 0,
-      projectRows: Array.from(document.querySelectorAll('button')).filter((node) => node.classList.contains('group/headerbtn')).length,
+      projectRows: count('[data-testid="project-header"]') || Array.from(document.querySelectorAll('button')).filter((node) => node.classList.contains('group/headerbtn')).length,
       conversationIds: count('[data-testid="conversation-row-sidebar"][data-cascade-id]'),
       projectSection: Array.from(document.querySelectorAll('[data-testid="section-header"]')).some((node) => (node.textContent || '').trim().toLowerCase() === 'projects'),
       liveActivity: exists('[data-testid="agent-loading"], [data-testid="input-cancel-button"]:not([disabled]), [data-testid="conversation-view"] [data-testid="status-loading-spinner"]'),

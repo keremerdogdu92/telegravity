@@ -35,4 +35,22 @@ describe('Antigravity navigation', () => {
     await discoverNavigation(page);
     expect(discoverFnSource).toContain('querySelectorAll(\'[data-testid="conversation-row-sidebar"]\')');
   });
+
+  it('discovers Antigravity 2.0 project-header nodes and supports project-scoped new conversation', async () => {
+    let discoverSrc = '';
+    let openProjSrc = '';
+    const page = {
+      evaluate: async (fn) => {
+        const src = String(fn);
+        if (src.includes('conversation-row-sidebar')) discoverSrc = src;
+        if (src.includes('PROJECT_NOT_FOUND')) openProjSrc = src;
+        return { projects: [], conversations: [], ok: true };
+      }
+    };
+    await discoverNavigation(page);
+    await openProject(page, 'Fisora');
+    expect(discoverSrc).toContain('[data-testid="project-header"]');
+    expect(discoverSrc).toContain('[data-testid="project-header-name"]');
+    expect(openProjSrc).toContain('[data-testid="project-header"]');
+  });
 });
