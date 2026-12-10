@@ -6,6 +6,8 @@ const { discoverNavigation, openConversation, openProject, openConversationHisto
 const { setInteraction, getInteraction } = require('../engine/interaction-registry');
 const { getTopicContext, setActiveConversation, setPendingNewConversation } = require('../engine/topics');
 const { wait } = require('../engine/actions');
+const { extractAgentState } = require('../engine/state-extractor');
+const { sendLongText } = require('../utils/telegram-helpers');
 
 function registerNavigation(navigation) {
   for (const project of navigation.projects || []) setInteraction(project.id, { type: 'project', ...project });
@@ -30,9 +32,8 @@ async function discoverForTopic(config, context) {
       if (!opened?.ok) return opened;
       await wait(250);
     } else if (context?.type === 'standalone') {
-      const opened = await openConversationHistory(page);
-      if (!opened?.ok) return opened;
-      await wait(250);
+      await openConversationHistory(page).catch(() => null);
+      await wait(150);
     }
     return discoverNavigation(page);
   });
@@ -57,25 +58,28 @@ async function listTopicConversations(bot, msg, config) {
   const label = context.type === 'project' ? `📁 ${context.projectName}` : '💬 Standalone';
   return bot.sendMessage(chatId, `${label}\nChoose the active conversation for this topic.`, { message_thread_id: threadId, reply_markup: { inline_keyboard: keyboard } });
 }
-async function handleProjectCallback(bot, query, config) {
+async function handleProjectCallback(bot, query, config, deps = {}) {
+  const runWithPage = deps.withPage || withPage;
+  const openConv = deps.openConversation || openConversation;
+  const sleep = deps.wait || wait;
+  const extractState = deps.extractAgentState || extractAgentState;
   const chatId = query.message.chat.id;
   const threadId = query.message.message_thread_id;
   const data = query.data;
   if (data === 'nav:new') {
     const context = getTopicContext(threadId);
-    const result = await withPage(config, async (page) => {
+    const result = await runWithPage(config, async (page) => {
       if (context?.type === 'project') {
         const projectResult = await openProject(page, context.projectName);
         if (!projectResult?.ok) return projectResult;
-        await wait(200);
+        await sleep(200);
       } else if (context?.type === 'standalone') {
-        const historyResult = await openConversationHistory(page);
-        if (!historyResult?.ok) return historyResult;
-        await wait(200);
+        await openConversationHistory(page).catch(() => null);
+        await sleep(120);
       }
       const created = await openNewConversation(page);
       if (!created?.ok) return created;
-      await wait(300);
+      await sleep(300);
       const nav = await discoverNavigation(page);
       const selected = nav.conversations.find((item) => item.selected) || null;
       return { ok: true, selected };
@@ -84,6 +88,9 @@ async function handleProjectCallback(bot, query, config) {
     if (ok && threadId && result.selected) setActiveConversation(threadId, result.selected);
     else if (ok && threadId) setPendingNewConversation(threadId, true);
     await bot.answerCallbackQuery(query.id, { text: ok ? 'New conversation opened.' : 'New conversation could not be opened.' });
+    if (ok) {
+      await bot.sendMessage(chatId, '✨ **Yeni sohbete geçildi.** İlk mesajını yazabilirsin.', { parse_mode: 'Markdown', message_thread_id: threadId }).catch(() => {});
+    }
     return;
   }
 
@@ -94,11 +101,48 @@ async function handleProjectCallback(bot, query, config) {
       await bot.answerCallbackQuery(query.id, { text: 'Conversation entry expired. Run /conversations again.' });
       return;
     }
-    const result = await withPage(config, async (page) => openConversation(page, interaction.id));
+    const result = await runWithPage(config, async (page) => {
+      const opened = await openConv(page, interaction.id);
+      if (!opened?.ok) return opened;
+      await sleep(500);
+      if (typeof page.waitForFunction === 'function') {
+        await page.waitForFunction(
+          (targetId) => location.pathname.includes(targetId) && document.querySelectorAll('[data-testid="agent-response"], [data-testid="user-message"], [aria-label="Agent response"]').length > 0,
+          { timeout: 2500 },
+          interaction.id
+        ).catch(() => {});
+      }
+      const state = await extractState(page).catch(() => null);
+      return { ok: true, id: interaction.id, state };
+    });
     const ok = !result?.error && result?.ok === true;
     if (ok && threadId) setActiveConversation(threadId, interaction);
-    await bot.answerCallbackQuery(query.id, { text: ok ? `Active: ${interaction.title}` : 'Conversation was not found.' });
-    if (ok) await bot.editMessageText(`Active conversation: ${interaction.title}`, { chat_id: chatId, message_id: query.message.message_id }).catch(() => {});
+    await bot.answerCallbackQuery(query.id, { text: ok ? `Açıldı: ${interaction.title}` : 'Conversation was not found.' });
+    if (ok) {
+      await bot.editMessageText(`✅ **Seçili sohbet:** ${interaction.title}`, {
+        chat_id: chatId,
+        message_id: query.message.message_id,
+        parse_mode: 'Markdown'
+      }).catch(() => {});
+
+      const messages = result.state?.messages || [];
+      const lastUser = [...messages].reverse().find((m) => m.role === 'user' && m.text);
+      const lastAssistant = result.state?.latestAssistant?.text
+        ? result.state.latestAssistant
+        : [...messages].reverse().find((m) => m.role === 'assistant' && m.text);
+
+      const lines = [`💬 **Sohbete Geçildi:** \`${interaction.title}\``];
+      if (lastUser?.text) {
+        const userPreview = lastUser.text.length > 220 ? `${lastUser.text.slice(0, 220)}…` : lastUser.text;
+        lines.push(`\n👤 **Son mesajın:** ${userPreview}`);
+      }
+      if (lastAssistant?.text) {
+        lines.push(`\n🤖 **Son yanıt:**\n${lastAssistant.text}`);
+      } else if (!lastUser?.text) {
+        lines.push('\n_(Bu sohbette henüz görünür mesaj yok.)_');
+      }
+      await sendLongText(bot, chatId, lines.join('\n'), { message_thread_id: threadId });
+    }
     return;
   }
 
