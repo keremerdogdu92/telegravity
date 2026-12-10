@@ -62,5 +62,20 @@ describe('Structured agent state', () => {
     expect(evaluatedSource).toContain('[data-testid="agent-response"]');
     expect(evaluatedSource).toContain('input-cancel-button');
     expect(evaluatedSource).toContain('status-loading-spinner');
+    expect(evaluatedSource).toContain('hasResponseToolbar');
+    expect(evaluatedSource).toContain('step-plan-item');
+  });
+
+  it('normalizes semantic signals and progress fields cleanly', () => {
+    const state = normalizeExtractedState({
+      active: false,
+      messages: [{ id: 'a:0', role: 'assistant', text: 'Done', worked: 'Worked for 8s' }],
+      signals: { hasCancelButton: false, hasWorkedFor: true, hasResponseToolbar: true, hasSendReady: true },
+      progress: { planSteps: [{ text: 'Step 1', status: 'done' }], toolCalls: [{ label: 'Run tests', status: 'done' }] }
+    });
+    expect(state.signals.hasWorkedFor).toBe(true);
+    expect(state.signals.hasResponseToolbar).toBe(true);
+    expect(state.progress.planSteps).toHaveLength(1);
+    expect(state.progress.toolCalls).toHaveLength(1);
   });
 });

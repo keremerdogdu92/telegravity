@@ -12,6 +12,7 @@ const { listTopicConversations, startNewConversation } = require('../features/pr
 const { showAgents, showInbox } = require('../features/dashboard');
 const { pausePrompts, resumePrompts } = require('../engine/control-state');
 const { stopExecution } = require('../engine/actions');
+const { handleBusyCallback } = require('../features/busy-guard');
 
 function registerCallbacks(bot, config) {
   bot.on('callback_query', async (query) => {
@@ -129,16 +130,21 @@ function registerCallbacks(bot, config) {
       await proceedArtifact(bot, chatId, config);
       return;
     }
+    if (data.startsWith('busy:')) {
+      await handleBusyCallback(bot, query, config);
+      return;
+    }
+
     if (data.startsWith('show_')) {
       const { getCachedText, clearCachedText, sendLongText } = require('../utils/telegram-helpers');
       const cacheId = data.replace('show_', '');
       const remainingText = getCachedText(cacheId);
       if (!remainingText) {
-        await bot.answerCallbackQuery(query.id, { text: 'Kalan metin zaman a??m?na u?rad?.' });
+        await bot.answerCallbackQuery(query.id, { text: 'Yeni sürümde uzun yanıtlar artık otomatik tam gönderiliyor.' });
         return;
       }
       clearCachedText(cacheId);
-      await bot.answerCallbackQuery(query.id, { text: 'Metnin kalan? getiriliyor...' });
+      await bot.answerCallbackQuery(query.id, { text: 'Metnin kalanı getiriliyor...' });
       await sendLongText(bot, chatId, remainingText, { message_thread_id: query.message.message_thread_id });
       return;
     }

@@ -7,6 +7,8 @@ function normalizeExtractedState(raw = {}) {
   const messages = Array.isArray(raw.messages) ? raw.messages : [];
   const active = Boolean(raw.active);
   const latestAssistant = [...messages].reverse().find((message) => message.role === 'assistant') || null;
+  const rawSignals = raw.signals || {};
+  const rawProgress = raw.progress || {};
   return {
     status: raw.question ? 'waiting_question' : raw.toolRequest ? 'waiting_tool' : raw.approvals?.length ? 'waiting_approval' : active ? 'thinking' : latestAssistant ? 'idle' : 'ready',
     active,
@@ -17,6 +19,24 @@ function normalizeExtractedState(raw = {}) {
     approvals: Array.isArray(raw.approvals) ? raw.approvals : [],
     question: raw.question || null,
     toolRequest: raw.toolRequest || null,
+    signals: {
+      hasCancelButton: Boolean(rawSignals.hasCancelButton),
+      hasAgentLoading: Boolean(rawSignals.hasAgentLoading),
+      hasConvSpinner: Boolean(rawSignals.hasConvSpinner),
+      hasLiveThought: Boolean(rawSignals.hasLiveThought),
+      hasRunningTool: Boolean(rawSignals.hasRunningTool),
+      hasPendingInteraction: Boolean(rawSignals.hasPendingInteraction || raw.question || raw.toolRequest || raw.approvals?.length),
+      hasWorkedFor: Boolean(rawSignals.hasWorkedFor || latestAssistant?.worked),
+      hasResponseToolbar: Boolean(rawSignals.hasResponseToolbar),
+      hasSendReady: Boolean(rawSignals.hasSendReady),
+      hasPendingPlanSteps: Boolean(rawSignals.hasPendingPlanSteps)
+    },
+    progress: {
+      planSteps: Array.isArray(rawProgress.planSteps) ? rawProgress.planSteps : [],
+      toolCalls: Array.isArray(rawProgress.toolCalls) ? rawProgress.toolCalls : [],
+      worked: rawProgress.worked || latestAssistant?.worked || null,
+      thought: rawProgress.thought || latestAssistant?.thought || null
+    },
     capturedAt: Date.now()
   };
 }
@@ -149,16 +169,69 @@ async function extractAgentState(page) {
     }
 
     const loading = document.querySelector('[data-testid="agent-loading"]');
-    const cancelBtn = document.querySelector('[data-testid="input-cancel-button"]:not([disabled])');
+    const cancelBtn = document.querySelector('[data-testid="input-cancel-button"]:not([disabled]), button[aria-label="Stop execution"]:not([disabled])');
     const convView = document.querySelector('[data-testid="conversation-view"]');
     const convSpinner = convView?.querySelector('[data-testid="status-loading-spinner"]') || null;
-    const latestToolGroup = Array.from((convView || document).querySelectorAll('[data-testid="tool-group-collapsible"]')).at(-1) || null;
+    const assistantNodes = messageNodes.filter((node) => node.getAttribute('data-testid') === 'agent-response' || node.getAttribute('aria-label') === 'Agent response');
+    const latestAssistantNode = assistantNodes.at(-1) || null;
+
+    const planSteps = latestAssistantNode
+      ? Array.from(latestAssistantNode.querySelectorAll('[data-testid="step-plan-item"]')).map((item) => {
+          const itemText = clean(item.innerText || item.textContent);
+          const hasSpinner = Boolean(item.querySelector('[data-testid="status-loading-spinner"]'));
+          const lower = itemText.toLowerCase();
+          const status = hasSpinner || /\bin progress\b/.test(lower)
+            ? 'active'
+            : /\bnot started\b|\bpending\b/.test(lower)
+              ? 'pending'
+              : 'done';
+          return { text: itemText.replace(/\s*(In progress|Not started|Completed|Done)\s*$/i, '').trim() || itemText, status };
+        }).filter((s) => s.text)
+      : [];
+
+    const toolGroupNodes = latestAssistantNode
+      ? Array.from(latestAssistantNode.querySelectorAll('[data-testid="tool-group-collapsible"]'))
+      : [];
+    const toolCalls = toolGroupNodes.map((btn) => {
+      const label = clean(btn.getAttribute('aria-label') || btn.innerText || btn.textContent);
+      const isRunning = Boolean(btn.querySelector('[data-testid="status-loading-spinner"]')) || /^running\b/i.test(label);
+      return { label, status: isRunning ? 'running' : 'done' };
+    }).filter((t) => t.label);
+
+    const hasRunningTool = toolCalls.some((t) => t.status === 'running');
+    const hasResponseToolbar = Boolean(
+      latestAssistantNode?.querySelector('[data-testid="cascade-system-message-toolbar"], [aria-label="Response actions"], button[aria-label="Good response"]')
+    );
+    const hasSendReady = !cancelBtn && Boolean(
+      document.querySelector('[data-testid="send-button"]:not([disabled]), button[aria-label="Send message"]:not([disabled]), [aria-label="Message input"][contenteditable="true"]')
+    );
+    const hasPendingPlanSteps = planSteps.some((s) => s.status === 'active' || s.status === 'pending');
+
+    const latestToolGroup = toolGroupNodes.at(-1) || Array.from((convView || document).querySelectorAll('[data-testid="tool-group-collapsible"]')).at(-1) || null;
     const latestAssistant = [...messages].reverse().find((message) => message.role === 'assistant');
     const thoughtLive = Boolean(latestAssistant?.thought?.live);
-    const active = Boolean(loading || cancelBtn || convSpinner) || thoughtLive;
+    const active = Boolean(loading || cancelBtn || convSpinner || hasRunningTool) || thoughtLive;
     const toolActivity = active && latestToolGroup ? clean(latestToolGroup.getAttribute('aria-label') || latestToolGroup.innerText || latestToolGroup.textContent) : null;
     const activityText = clean(loading?.innerText || loading?.textContent) || toolActivity || (thoughtLive ? latestAssistant.thought.header : null);
-    return { conversationId, active, activityText, messages, approvals, question, toolRequest };
+    const signals = {
+      hasCancelButton: Boolean(cancelBtn),
+      hasAgentLoading: Boolean(loading),
+      hasConvSpinner: Boolean(convSpinner),
+      hasLiveThought: thoughtLive,
+      hasRunningTool,
+      hasPendingInteraction: Boolean(question || toolRequest || approvals.length),
+      hasWorkedFor: Boolean(latestAssistant?.worked),
+      hasResponseToolbar,
+      hasSendReady,
+      hasPendingPlanSteps
+    };
+    const progress = {
+      planSteps,
+      toolCalls,
+      worked: latestAssistant?.worked || null,
+      thought: latestAssistant?.thought || null
+    };
+    return { conversationId, active, activityText, messages, approvals, question, toolRequest, signals, progress };
   });
   if (raw.question) raw.question.id = questionId(raw.question.title, raw.question.options, raw.conversationId);
   if (raw.toolRequest) raw.toolRequest.id = toolRequestId(raw.toolRequest.command, raw.toolRequest.title, raw.conversationId);

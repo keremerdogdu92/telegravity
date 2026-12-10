@@ -8,7 +8,7 @@ class AgentStateObserver {
   constructor(options = {}) {
     this.sessionManager = options.sessionManager || defaultSessionManager;
     this.extractState = options.extractState || extractAgentState;
-    this.heartbeatMs = options.heartbeatMs || 5000;
+    this.heartbeatMs = options.heartbeatMs || 15000;
     this.config = null;
     this.onState = null;
     this.page = null;
@@ -30,7 +30,9 @@ class AgentStateObserver {
         status: state.status,
         active: state.active,
         activityText: state.activityText,
-        messages: state.messages
+        messages: state.messages,
+        signals: state.signals,
+        progress: state.progress
       });
       if (signature !== this.lastSignature) {
         this.lastSignature = signature;
@@ -69,11 +71,17 @@ class AgentStateObserver {
       if (window.__TELEGRAVITY_STATE_OBSERVER) {
         window.__TELEGRAVITY_STATE_OBSERVER.disconnect();
       }
+      if (window.__TELEGRAVITY_COMPOSER_OBSERVER) {
+        window.__TELEGRAVITY_COMPOSER_OBSERVER.disconnect();
+      }
       if (window.__TELEGRAVITY_STATE_TIMER) {
         clearTimeout(window.__TELEGRAVITY_STATE_TIMER);
       }
 
       const root = document.querySelector('[data-testid="conversation-view"]') || document.body;
+      const composerRoot = document.querySelector('#antigravity\\.agentSidePanelInputBox')
+        || document.querySelector('[aria-label="Message input"][contenteditable="true"]')?.closest('form, [data-testid], div')
+        || null;
       const notify = () => {
         clearTimeout(window.__TELEGRAVITY_STATE_TIMER);
         window.__TELEGRAVITY_STATE_TIMER = setTimeout(() => {
@@ -84,6 +92,11 @@ class AgentStateObserver {
       const observer = new MutationObserver(notify);
       observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true });
       window.__TELEGRAVITY_STATE_OBSERVER = observer;
+      if (composerRoot && composerRoot !== root && !root.contains(composerRoot)) {
+        const composerObserver = new MutationObserver(notify);
+        composerObserver.observe(composerRoot, { childList: true, subtree: true, attributes: true });
+        window.__TELEGRAVITY_COMPOSER_OBSERVER = composerObserver;
+      }
       window.__TELEGRAVITY_STATE_OBSERVER_ACTIVE = true;
       return true;
     });
