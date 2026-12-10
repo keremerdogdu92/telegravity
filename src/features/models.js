@@ -68,10 +68,12 @@ async function showModelSelector(bot, chatId, config, deps = {}) {
     buttons = LEGACY_MODELS.map((m) => [m]);
   }
 
-  await bot.sendMessage(chatId, `🧠 **Aktif Model:** \`${activeModel}\`\n\nYeni model seçin:`, {
+  const msgOpts = {
     parse_mode: 'Markdown',
     reply_markup: { inline_keyboard: buttons }
-  });
+  };
+  if (deps.messageThreadId !== undefined) msgOpts.message_thread_id = deps.messageThreadId;
+  await bot.sendMessage(chatId, `🧠 **Aktif Model:** \`${activeModel}\`\n\nYeni model seçin:`, msgOpts);
   return { activeModel, options };
 }
 

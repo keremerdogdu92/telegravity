@@ -33,6 +33,11 @@ async function extractAgentState(page) {
     const stripAssistantChrome = (node) => {
       const clone = node.cloneNode(true);
       const chromeSelectors = [
+        'style',
+        'script',
+        'noscript',
+        'template',
+        'svg',
         '.sr-only',
         '[data-testid="worked-for-collapsible"]',
         '[data-testid="step-plan-chip"]',

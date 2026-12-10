@@ -127,9 +127,8 @@ async function startNewConversation(bot, msgOrChatId, config) {
       if (!opened?.ok) return opened;
       await wait(200);
     } else if (context?.type === 'standalone') {
-      const opened = await openConversationHistory(page);
-      if (!opened?.ok) return opened;
-      await wait(200);
+      await openConversationHistory(page).catch(() => null);
+      await wait(120);
     }
     const created = await openNewConversation(page);
     if (!created?.ok) return created;

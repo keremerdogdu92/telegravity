@@ -3,7 +3,7 @@ const { takeScreenshot } = require('../features/screenshots');
 const { showModelSelector } = require('../features/models');
 const { showArtifactList } = require('../features/artifacts');
 const { withPage } = require('../engine/cdp');
-const { isAuthorized } = require('./middleware');
+const { isAuthorized, isAllowedChat } = require('./middleware');
 const { showAgents, showInbox } = require('../features/dashboard');
 const { discoverNavigation } = require('../engine/navigation');
 const { syncWorkspaceTopics } = require('../engine/topics');
@@ -27,8 +27,10 @@ function registerCommands(bot, config) {
     { command: 'help', description: '❓ Kullanım rehberi ve komut açıklamaları' }
   ]).catch(err => console.error('Command menu error:', err));
 
+  const canHandle = (msg) => Boolean(msg?.from && !msg.from.is_bot && isAllowedChat(msg.chat, config) && isAuthorized(msg.from.id, config));
+
   bot.onText(/\/start|\/help/, (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
+    if (!canHandle(msg)) return;
     const chatId = msg.chat.id;
     const helpText =
       `🤖 **TeleGravity — Antigravity Telegram Köprüsü**\n\n` +
@@ -44,41 +46,41 @@ function registerCommands(bot, config) {
       `• \`/status\` : **Bağlantı ve Onay Durumu.**\n\n` +
       `⚡ **NASIL TALİMAT VERİLİR?**\n` +
       `Hiçbir komut yazmadan **doğrudan mesaj yazarsanız**, bot isteğinizi masaüstünüze iletir!`;
-    bot.sendMessage(chatId, helpText, { parse_mode: 'Markdown' });
+    bot.sendMessage(chatId, helpText, { parse_mode: 'Markdown', message_thread_id: msg.message_thread_id });
   });
 
   bot.onText(/\/workspace/, async (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
+    if (!canHandle(msg)) return;
     await showTopicDashboard(bot, msg, config);
   });
 
   bot.onText(/\/agents/, async (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
+    if (!canHandle(msg)) return;
     await showAgents(bot, msg.chat.id, config, { message_thread_id: msg.message_thread_id });
   });
 
   bot.onText(/\/inbox/, async (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
+    if (!canHandle(msg)) return;
     await showInbox(bot, msg.chat.id, config, { message_thread_id: msg.message_thread_id });
   });
 
   bot.onText(/\/projects/, (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
+    if (!canHandle(msg)) return;
     listProjects(bot, msg.chat.id, config, { message_thread_id: msg.message_thread_id });
   });
 
   bot.onText(/\/conversations/, async (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
+    if (!canHandle(msg)) return;
     await listTopicConversations(bot, msg, config);
   });
 
   bot.onText(/\/new/, (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
+    if (!canHandle(msg)) return;
     startNewConversation(bot, msg, config);
   });
 
   bot.onText(/\/topics/, async (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
+    if (!canHandle(msg)) return;
     if (!config.telegramForumChatId) {
       await bot.sendMessage(msg.chat.id, 'TELEGRAM_FORUM_CHAT_ID is not configured.', { message_thread_id: msg.message_thread_id });
       return;
@@ -93,22 +95,22 @@ function registerCommands(bot, config) {
   });
 
   bot.onText(/\/screen|\/Screen/, (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
-    takeScreenshot(bot, msg.chat.id, config);
+    if (!canHandle(msg)) return;
+    takeScreenshot(bot, msg.chat.id, config, undefined, { messageThreadId: msg.message_thread_id });
   });
 
   bot.onText(/\/artifacts|\/plan/, (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
+    if (!canHandle(msg)) return;
     showArtifactList(bot, msg.chat.id);
   });
 
   bot.onText(/\/model/, (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
-    showModelSelector(bot, msg.chat.id, config);
+    if (!canHandle(msg)) return;
+    showModelSelector(bot, msg.chat.id, config, { messageThreadId: msg.message_thread_id });
   });
 
   bot.onText(/\/terminal/, async (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
+    if (!canHandle(msg)) return;
     const chatId = msg.chat.id;
     const res = await withPage(config, async (page) => {
       return await page.evaluate(() => {
@@ -117,11 +119,11 @@ function registerCommands(bot, config) {
       });
     });
     const { sendLongText } = require('../utils/telegram-helpers');
-    await sendLongText(bot, chatId, `💻 **Son Terminal Çıktısı:**\n\n\`\`\`\n${res.error || res}\n\`\`\``);
+    await sendLongText(bot, chatId, `💻 **Son Terminal Çıktısı:**\n\n\`\`\`\n${res.error || res}\n\`\`\``, { message_thread_id: msg.message_thread_id });
   });
 
   bot.onText(/\/diff/, async (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
+    if (!canHandle(msg)) return;
     const chatId = msg.chat.id;
     const res = await withPage(config, async (page) => {
       return await page.evaluate(() => {
@@ -130,40 +132,40 @@ function registerCommands(bot, config) {
       });
     });
     const { sendLongText } = require('../utils/telegram-helpers');
-    await sendLongText(bot, chatId, `🔍 **Son Git Diff:**\n\n\`\`\`\n${res.error || res}\n\`\`\``);
+    await sendLongText(bot, chatId, `🔍 **Son Git Diff:**\n\n\`\`\`\n${res.error || res}\n\`\`\``, { message_thread_id: msg.message_thread_id });
   });
 
 
   bot.onText(/\/pause/, async (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
+    if (!canHandle(msg)) return;
     pausePrompts();
-    await bot.sendMessage(msg.chat.id, '?? TeleGravity paused. New text/voice prompts are blocked; approvals and inbox actions remain available.', { message_thread_id: msg.message_thread_id });
+    await bot.sendMessage(msg.chat.id, '⏸️ TeleGravity paused. New text/voice prompts are blocked; approvals and inbox actions remain available.', { message_thread_id: msg.message_thread_id });
   });
 
   bot.onText(/\/resume/, async (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
+    if (!canHandle(msg)) return;
     resumePrompts();
-    await bot.sendMessage(msg.chat.id, '?? TeleGravity resumed. New prompts are accepted again.', { message_thread_id: msg.message_thread_id });
+    await bot.sendMessage(msg.chat.id, '▶️ TeleGravity resumed. New prompts are accepted again.', { message_thread_id: msg.message_thread_id });
   });
 
   bot.onText(/\/stop/, async (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
+    if (!canHandle(msg)) return;
     const result = await withPage(config, async (page) => stopExecution(page));
     const ok = !result?.error && result?.ok === true;
-    await bot.sendMessage(msg.chat.id, ok ? '?? Stop sent to the active Antigravity execution.' : '?? No stoppable Antigravity execution is visible right now.', { message_thread_id: msg.message_thread_id });
+    await bot.sendMessage(msg.chat.id, ok ? '🛑 Stop sent to the active Antigravity execution.' : 'ℹ️ No stoppable Antigravity execution is visible right now.', { message_thread_id: msg.message_thread_id });
   });
 
   bot.onText(/\/status/, async (msg) => {
-    if (!isAuthorized(msg.from.id, config)) return;
+    if (!canHandle(msg)) return;
     const chatId = msg.chat.id;
     const res = await withPage(config, async (page) => {
       return true;
     });
 
-    if (res.error) {
-      bot.sendMessage(chatId, `❌ **Durum: Bağlantı Yok**\n${res.error}`, { parse_mode: 'Markdown' });
+    if (res?.error) {
+      bot.sendMessage(chatId, `❌ **Durum: Bağlantı Yok**\n${res.error}`, { parse_mode: 'Markdown', message_thread_id: msg.message_thread_id });
     } else {
-      bot.sendMessage(chatId, `✅ **Durum: Masaüstü Uygulamasına Bağlı**\n⚡ **Otomatik Onay:** ${config.autoApprove ? 'AÇIK' : 'KAPALI (Butonlu)'}`, { parse_mode: 'Markdown' });
+      bot.sendMessage(chatId, `✅ **Durum: Masaüstü Uygulamasına Bağlı**\n⚡ **Otomatik Onay:** ${config.autoApprove ? 'AÇIK' : 'KAPALI (Butonlu)'}`, { parse_mode: 'Markdown', message_thread_id: msg.message_thread_id });
     }
   });
 }

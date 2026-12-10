@@ -4,7 +4,7 @@ const { createBot } = require('./bot/telegram');
 const { registerCommands } = require('./bot/commands');
 const { registerCallbacks } = require('./bot/callbacks');
 const { handleUserMessage } = require('./bot/messages');
-const { isAuthorized } = require('./bot/middleware');
+const { isAuthorized, isAllowedChat } = require('./bot/middleware');
 const log = require('./utils/logger');
 const { withPage } = require('./engine/cdp');
 const { discoverNavigation } = require('./engine/navigation');
@@ -37,10 +37,11 @@ syncTopicsOnStartup();
 
 // Mesaj dinleyici
 bot.on('message', async (msg) => {
-  const isServiceMessage = Boolean(msg.forum_topic_created || msg.forum_topic_closed || msg.forum_topic_reopened || msg.forum_topic_edited || msg.general_forum_topic_hidden || msg.general_forum_topic_unhidden || msg.new_chat_members || msg.left_chat_member || msg.pinned_message);
-  if (isServiceMessage || !msg.from) return;
+  const isServiceMessage = Boolean(msg.forum_topic_created || msg.forum_topic_closed || msg.forum_topic_reopened || msg.forum_topic_edited || msg.general_forum_topic_hidden || msg.general_forum_topic_unhidden || msg.new_chat_members || msg.left_chat_member || msg.pinned_message || msg.new_chat_title || msg.new_chat_photo || msg.delete_chat_photo || msg.group_chat_created || msg.supergroup_chat_created);
+  if (isServiceMessage || !msg.from || msg.from.is_bot) return;
+  if (!isAllowedChat(msg.chat, config)) return;
   if (!isAuthorized(msg.from.id, config)) {
-    bot.sendMessage(msg.chat.id, '⛔ Yetkisiz erişim.');
+    bot.sendMessage(msg.chat.id, '⛔ Yetkisiz erişim.', { message_thread_id: msg.message_thread_id });
     return;
   }
 

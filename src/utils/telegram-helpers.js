@@ -4,10 +4,12 @@ const fs = require('fs');
 // Long text cache for remaining text parts
 const longTextCache = new Map();
 
-async function sendScreenshot(bot, chatId, page, caption = '') {
+async function sendScreenshot(bot, chatId, page, caption = '', options = {}) {
   const tempPath = path.join(__dirname, '../../temp_screenshot.png');
   await page.screenshot({ path: tempPath, type: 'png' });
-  await bot.sendPhoto(chatId, tempPath, { caption, parse_mode: 'Markdown' });
+  const payload = { caption, parse_mode: 'Markdown' };
+  if (options.message_thread_id !== undefined) payload.message_thread_id = options.message_thread_id;
+  await bot.sendPhoto(chatId, tempPath, payload);
   try {
     if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
   } catch (e) {}
