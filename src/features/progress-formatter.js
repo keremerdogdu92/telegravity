@@ -20,12 +20,14 @@ class ProgressAccumulator {
     this.activityText = null;
     this.status = 'thinking';
     this.responseChars = 0;
+    this.contextUsage = null;
   }
 
   update(state = {}) {
     if (!state) return;
     this.status = state.status || this.status;
     if (state.activityText) this.activityText = state.activityText;
+    if (state.contextUsage) this.contextUsage = state.contextUsage;
     const latest = state.latestAssistant || null;
     if (latest?.text) this.responseChars = latest.text.length;
     if (latest?.worked || state.progress?.worked) {
@@ -55,7 +57,8 @@ class ProgressAccumulator {
       worked: this.worked,
       planSteps: this.planSteps,
       toolCalls: Array.from(this.toolMap.entries()).map(([label, status]) => ({ label, status })),
-      responseChars: this.responseChars
+      responseChars: this.responseChars,
+      contextUsage: this.contextUsage
     };
   }
 }
@@ -111,13 +114,16 @@ function formatLiveProgress(snap) {
 function formatFrozenSummary(snap, { outcome = 'completed' } = {}) {
   const durationLabel = snap.worked || formatElapsed(snap.elapsedMs);
   const headerIcon = outcome === 'stopped' ? '⏹️ Durduruldu' : outcome === 'timeout' ? '⚠️ Zaman aşımı' : '✅ Süreç Özeti';
+  const ctxPct = Number.isFinite(snap.contextUsage?.percent) ? snap.contextUsage.percent : null;
+  const ctxBadge = ctxPct !== null ? ` • 📊 Context %${ctxPct}` : '';
+  const ctxHint = ctxPct !== null && ctxPct >= 80 ? `\n⚠️ Context %${ctxPct} dolu (/compact veya /new düşünebilirsin)` : '';
   const hasDetails = snap.planSteps.length > 0 || snap.toolCalls.length > 0 || Boolean(snap.thoughtHeader);
 
   if (!hasDetails && outcome === 'completed') {
-    return `✅ Tamamlandı • ${durationLabel}`;
+    return `✅ Tamamlandı • ${durationLabel}${ctxBadge}${ctxHint}`;
   }
 
-  const lines = [`${headerIcon} • ${durationLabel}`];
+  const lines = [`${headerIcon} • ${durationLabel}${ctxBadge}`];
   if (snap.thoughtHeader) lines.push(`🧠 ${snap.thoughtHeader}`);
   if (snap.planSteps.length > 0) {
     const doneCount = snap.planSteps.filter((s) => s.status === 'done').length;
@@ -127,6 +133,7 @@ function formatFrozenSummary(snap, { outcome = 'completed' } = {}) {
     const labels = snap.toolCalls.slice(-6).map((t) => t.label.replace(/^Running\s+/i, '').trim());
     lines.push(`🛠️ Araçlar (${snap.toolCalls.length}): ${labels.join(' • ')}`);
   }
+  if (ctxHint) lines.push(ctxHint.trim());
   return lines.join('\n').slice(0, 1200);
 }
 

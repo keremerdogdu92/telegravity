@@ -24,7 +24,8 @@ https://github.com/keremerdogdu92/telegravity reposunu klonla ve içindeki AGENT
 - Yanıtın üstünde kalan canlı/donmuş **Süreç Özeti** (plan adımları, çalışan araçlar, süre) + pasif alt-ajan (subagent) devam mesajı takibi
 - **Çalışan konuşmayı bölme koruması:** O konuşma aktifse otomatik ekran görüntüsü 📸 + `Yine de Gönder / Bitince Gönder / İptal`
 - Sohbete geçerken **net bildirim + son mesaj ve son yanıt özeti**
-- Dinamik **`/model`** değiştirici (Antigravity'deki mevcut modelleri canlı listeler)
+- Dinamik **`/model`** değiştirici ve **`/usage`** (canlı model kotası + **Context doluluk %** takibi)
+- Telegram'dan doğrudan **fotoğraf / ekran görüntüsü / dosya gönderme** (Antigravity composer'a otomatik yüklenir)
 - **Güvenli otomatik güncelleme** (`AUTO_UPDATE=true` varsayılan — sadece boşta iken günceller) + Telegram'dan **`/update`** komutu
 - Soru, approval ve terminal/tool Run/Skip işlemleri
 - *(Opsiyonel)* **Proje bazlı Telegram Forum Topic sistemi:** Her Antigravity projesi için ayrı Topic + projesiz sohbetler için `Standalone`

@@ -11,6 +11,9 @@ const { showTopicDashboard } = require('../features/topic-dashboard');
 const { stopExecution } = require('../engine/actions');
 const { pausePrompts, resumePrompts, getControlState } = require('../engine/control-state');
 const { handleUpdateCommand } = require('../features/updater');
+const { showUsageStatus } = require('../features/usage');
+const { extractAgentState } = require('../engine/state-extractor');
+const { execFileSync } = require('child_process');
 
 function registerCommands(bot, config) {
   bot.setMyCommands([
@@ -21,7 +24,8 @@ function registerCommands(bot, config) {
     { command: 'new', description: '✨ Seçili projede yeni sohbet başlat' },
     { command: 'screen', description: '📸 Antigravity masaüstü anlık ekran görüntüsü' },
     { command: 'artifacts', description: '📄 Planlar ve artifactler' },
-    { command: 'model', description: '🧠 AI Model Değiştir (Flash / Pro / Next)' },
+    { command: 'model', description: '🧠 AI Model Değiştir' },
+    { command: 'usage', description: '📊 Model kotası ve Context doluluk durumu' },
     { command: 'terminal', description: '💻 Son terminal çıktılarını göster' },
     { command: 'diff', description: '🔍 Son git diff değişikliklerini göster' },
     { command: 'status', description: '⚡ Bağlantı ve otomatik onay durumu' },
@@ -111,6 +115,11 @@ function registerCommands(bot, config) {
     showModelSelector(bot, msg.chat.id, config, { messageThreadId: msg.message_thread_id });
   });
 
+  bot.onText(/\/usage|\/quota/, async (msg) => {
+    if (!canHandle(msg)) return;
+    await showUsageStatus(bot, msg.chat.id, config, { message_thread_id: msg.message_thread_id });
+  });
+
   bot.onText(/\/terminal/, async (msg) => {
     if (!canHandle(msg)) return;
     const chatId = msg.chat.id;
@@ -127,14 +136,22 @@ function registerCommands(bot, config) {
   bot.onText(/\/diff/, async (msg) => {
     if (!canHandle(msg)) return;
     const chatId = msg.chat.id;
-    const res = await withPage(config, async (page) => {
-      return await page.evaluate(() => {
-        const diffElem = document.querySelector('[class*="diff"]') || document.querySelector('.monaco-editor');
-        return diffElem ? diffElem.innerText : 'Diff görünümü bulunamadı.';
+    let diffOutput = '';
+    try {
+      const status = execFileSync('git', ['status', '-sb'], { encoding: 'utf8', timeout: 5000 }).trim();
+      const stat = execFileSync('git', ['diff', '--stat'], { encoding: 'utf8', timeout: 5000 }).trim();
+      diffOutput = [status, stat].filter(Boolean).join('\n\n');
+    } catch {
+      const res = await withPage(config, async (page) => {
+        return await page.evaluate(() => {
+          const diffElem = document.querySelector('[class*="diff"]') || document.querySelector('.monaco-editor');
+          return diffElem ? diffElem.innerText : 'Diff görünümü bulunamadı.';
+        });
       });
-    });
+      diffOutput = res?.error || res || 'Diff görünümü bulunamadı.';
+    }
     const { sendLongText } = require('../utils/telegram-helpers');
-    await sendLongText(bot, chatId, `🔍 **Son Git Diff:**\n\n\`\`\`\n${res.error || res}\n\`\`\``, { message_thread_id: msg.message_thread_id });
+    await sendLongText(bot, chatId, `🔍 **Son Git Değişiklikleri:**\n\n\`\`\`\n${diffOutput || 'Değişiklik yok.'}\n\`\`\``, { message_thread_id: msg.message_thread_id });
   });
 
 
@@ -165,14 +182,14 @@ function registerCommands(bot, config) {
   bot.onText(/\/status/, async (msg) => {
     if (!canHandle(msg)) return;
     const chatId = msg.chat.id;
-    const res = await withPage(config, async (page) => {
-      return true;
-    });
+    const res = await withPage(config, async (page) => extractAgentState(page));
 
     if (res?.error) {
       bot.sendMessage(chatId, `❌ **Durum: Bağlantı Yok**\n${res.error}`, { parse_mode: 'Markdown', message_thread_id: msg.message_thread_id });
     } else {
-      bot.sendMessage(chatId, `✅ **Durum: Masaüstü Uygulamasına Bağlı**\n⚡ **Otomatik Onay:** ${config.autoApprove ? 'AÇIK' : 'KAPALI (Butonlu)'}`, { parse_mode: 'Markdown', message_thread_id: msg.message_thread_id });
+      const modelLine = res?.activeModel ? `\n🧠 **Model:** \`${res.activeModel}\`` : '';
+      const ctxLine = Number.isFinite(res?.contextUsage?.percent) ? `\n📊 **Context:** %${res.contextUsage.percent} dolu` : '';
+      bot.sendMessage(chatId, `✅ **Durum: Masaüstü Uygulamasına Bağlı**${modelLine}${ctxLine}\n⚡ **Otomatik Onay:** ${config.autoApprove ? 'AÇIK' : 'KAPALI (Butonlu)'}\n🔄 **Otomatik Güncelleme:** ${config.autoUpdate ? 'AÇIK' : 'MANUEL (/update)'}`, { parse_mode: 'Markdown', message_thread_id: msg.message_thread_id });
     }
   });
 }

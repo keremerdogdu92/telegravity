@@ -4,6 +4,7 @@
 const { withPage } = require('../engine/cdp');
 const { openProject, openConversation, discoverNavigation } = require('../engine/navigation');
 const { handleVoiceMessage } = require('../features/voice');
+const { handleMediaMessage } = require('../features/attachments');
 const { getTopicContext, setActiveConversation } = require('../engine/topics');
 const { runPromptLifecycle } = require('../features/response-lifecycle');
 const { getControlState } = require('../engine/control-state');
@@ -54,6 +55,7 @@ async function handleUserMessage(bot, msg, config, deps = {}) {
     return;
   }
   if (msg.voice) await handleVoiceMessage(bot, msg, config);
+  else if (msg.photo || msg.document) await handleMediaMessage(bot, msg, config);
   else {
     const text = msg.text;
     if (!text) return;

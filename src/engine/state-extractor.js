@@ -37,6 +37,10 @@ function normalizeExtractedState(raw = {}) {
       worked: rawProgress.worked || latestAssistant?.worked || null,
       thought: rawProgress.thought || latestAssistant?.thought || null
     },
+    contextUsage: raw.contextUsage && Number.isFinite(raw.contextUsage.percent)
+      ? { percent: Number(raw.contextUsage.percent), label: raw.contextUsage.label || `Context ${raw.contextUsage.percent}%` }
+      : null,
+    activeModel: raw.activeModel || null,
     capturedAt: Date.now()
   };
 }
@@ -231,7 +235,13 @@ async function extractAgentState(page) {
       worked: latestAssistant?.worked || null,
       thought: latestAssistant?.thought || null
     };
-    return { conversationId, active, activityText, messages, approvals, question, toolRequest, signals, progress };
+    const contextBtn = document.querySelector('[data-testid="context-usage-indicator"]');
+    const contextLabel = clean(contextBtn?.getAttribute('aria-label') || contextBtn?.innerText || '');
+    const contextMatch = contextLabel.match(/(\d+)\s*%/);
+    const contextUsage = contextMatch ? { percent: Number(contextMatch[1]), label: contextLabel } : null;
+    const modelBtn = document.querySelector('[data-testid="model-selector-trigger"]');
+    const activeModel = clean(modelBtn?.innerText || modelBtn?.textContent) || null;
+    return { conversationId, active, activityText, messages, approvals, question, toolRequest, signals, progress, contextUsage, activeModel };
   });
   if (raw.question) raw.question.id = questionId(raw.question.title, raw.question.options, raw.conversationId);
   if (raw.toolRequest) raw.toolRequest.id = toolRequestId(raw.toolRequest.command, raw.toolRequest.title, raw.conversationId);

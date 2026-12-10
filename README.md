@@ -37,7 +37,8 @@ Clone https://github.com/keremerdogdu92/telegravity and follow AGENT_SETUP.md st
 | Frozen process summary above final reply (plan + tools + duration) | ✅ |
 | Busy-conversation guard (auto screenshot + Send / Queue / Cancel) | ✅ |
 | Conversation switch confirmation + last message preview | ✅ |
-| Dynamic `/model` switcher | ✅ |
+| Dynamic `/model` switcher & `/usage` (live model quota + Context Window %) | ✅ |
+| Photo & file attachments sent directly into Antigravity composer | ✅ |
 | Safe auto-update (`AUTO_UPDATE=true` default) + `/update` command | ✅ |
 | Questions, approvals, and terminal/tool Run / Skip | ✅ |
 | Dynamic projects and conversations | ✅ |
