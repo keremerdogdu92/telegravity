@@ -28,7 +28,7 @@ https://github.com/keremerdogdu92/telegravity reposunu klonla ve içindeki AGENT
 - Telegram'dan doğrudan **fotoğraf / ekran görüntüsü / dosya gönderme** (Antigravity composer'a otomatik yüklenir)
 - **Güvenli otomatik güncelleme** (`AUTO_UPDATE=true` varsayılan — sadece boşta iken günceller) + Telegram'dan **`/update`** komutu
 - Soru, approval ve terminal/tool Run/Skip işlemleri
-- *(Opsiyonel)* **Proje bazlı Telegram Forum Topic sistemi:** Her Antigravity projesi için ayrı Topic + projesiz sohbetler için `Standalone`
+- *(Opsiyonel)* **Proje bazlı Telegram Forum Topic sistemi:** Her Antigravity projesi için ayrı Topic + projesiz sohbetler için `Standalone` *(Not: Projelerin ayrı Topic olarak çıkması için Antigravity sol menüsü **Projects** görünümünde olmalıdır.)*
 - *(Opsiyonel)* **Çoklu Bilgisayar desteği:** Ev / Ofis / Server PC için ayrı bot + ayrı Forum Grubu (sıfır VPN, sıfır port açma, hesap/üyelik değişse de çalışır)
 - *(Tamamen Opsiyonel)* Sesli mesaj desteği (`GEMINI_API_KEY` ile ffmpeg'siz veya `OPENAI_API_KEY` + ffmpeg)
 - `/workspace`, `/agents`, `/inbox`, `/pause`, `/resume`, `/stop`, `/screen`

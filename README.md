@@ -42,7 +42,7 @@ Clone https://github.com/keremerdogdu92/telegravity and follow AGENT_SETUP.md st
 | Safe auto-update (`AUTO_UPDATE=true` default) + `/update` command | ✅ |
 | Questions, approvals, and terminal/tool Run / Skip | ✅ |
 | Dynamic projects and conversations | ✅ |
-| Optional project-scoped Telegram Forum Topics (+ `Standalone`) | ✅ |
+| Optional project-scoped Telegram Forum Topics (+ `Standalone`) — *requires Antigravity sidebar in **Projects** view* | ✅ |
 | Multi-PC support (1 Bot + 1 Forum Group per PC, zero VPN/port forwarding) | ✅ |
 | Workspace / Agents / Inbox dashboards & Pause / Resume / Stop | ✅ |
 | One-click Windows launcher & Desktop shortcut | ✅ |

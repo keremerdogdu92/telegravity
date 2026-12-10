@@ -86,6 +86,7 @@ If the user says **Yes**, walk them through these exact beginner-friendly Telegr
      ```
    - **Alternative (Telegram Web):** Open the group in `web.telegram.org/k/` — if the URL ends in `#-5691264690`, the Bot API ID is `-1005691264690` (prepend `-100` to the digits).
 5. Put `TELEGRAM_FORUM_CHAT_ID=-100...` into `.env`, start the bot, and send `/topics` in the group!
+6. **Important Antigravity Sidebar Mode Tip:** For TeleGravity to discover each project as its own Topic, make sure Antigravity's left sidebar is grouped by **Projects** (click the **Customize Sidebar** icon next to the sidebar header and select **Projects**, not *Running / Idle*). If it's in *Running / Idle* mode, all chats appear under `Standalone`; switching to **Projects** and running `/topics` immediately creates a Topic for every project!
 
 #### Option B: 🖥️ Multi-PC Setup (Home PC + Office PC + Server PC — Optional)
 > **How to explain it:**
