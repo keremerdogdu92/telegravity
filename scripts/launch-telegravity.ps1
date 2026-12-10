@@ -56,6 +56,23 @@ if (-not (Test-Cdp)) {
   if (-not $ready) { throw 'Antigravity started but CDP 9333 did not become ready.' }
 }
 if (-not (Test-TeleGravity)) {
+  $envPath = Join-Path $Repo '.env'
+  $autoUpdate = $true
+  if (Test-Path $envPath) {
+    $envRaw = Get-Content $envPath -Raw -ErrorAction SilentlyContinue
+    if ($envRaw -match '(?m)^AUTO_UPDATE\s*=\s*false\s*$') { $autoUpdate = $false }
+  }
+  if ($autoUpdate -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    try {
+      Push-Location $Repo
+      $dirty = (git status --porcelain 2>$null)
+      if (-not $dirty) {
+        git pull --ff-only origin main 2>$null | Out-Null
+      }
+      Pop-Location
+    } catch { try { Pop-Location } catch {} }
+  }
+
   $node = (Get-Command node -ErrorAction Stop).Source
   $proc = Start-Process -FilePath $node `
     -ArgumentList 'src/index.js' `

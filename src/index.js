@@ -9,6 +9,7 @@ const log = require('./utils/logger');
 const { withPage } = require('./engine/cdp');
 const { discoverNavigation } = require('./engine/navigation');
 const { syncWorkspaceTopics } = require('./engine/topics');
+const { startUpdateMonitor } = require('./features/updater');
 
 const config = loadConfig();
 const bot = createBot(config);
@@ -34,6 +35,7 @@ async function syncTopicsOnStartup() {
 }
 
 syncTopicsOnStartup();
+startUpdateMonitor(bot, config);
 
 // Mesaj dinleyici
 bot.on('message', async (msg) => {

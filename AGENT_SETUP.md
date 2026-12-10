@@ -101,7 +101,13 @@ If the user says **Yes**, walk them through these exact beginner-friendly Telegr
 > - **Note:** Regardless of `AUTO_APPROVE`, emergency controls (`/pause`, `/resume`, `/stop`) and the **Busy-Conversation Guard** (asking before interrupting an active chat) always remain active!
 > - Ask the user: *"Do you prefer approving actions with Telegram buttons (`AUTO_APPROVE=false`), or hands-free auto-approve (`AUTO_APPROVE=true`, ideal if you already use Antigravity in Turbo mode)?"*
 
-#### Option D: 🎤 Voice Messages (Completely Optional — Not Required)
+#### Option D: 🔄 Automatic Updates (`AUTO_UPDATE` — Default: `true`)
+> **How to explain it clearly to the user:**
+> - **`AUTO_UPDATE=true` (Default / Recommended):** TeleGravity checks GitHub for updates on launch (`Launch_TeleGravity.bat`) and periodically in the background. It **only updates when Antigravity is idle** and your local code has no uncommitted changes (`git pull --ff-only`), so it never interrupts work or overwrites `.env`.
+> - **`AUTO_UPDATE=false` (Manual / Approval Button):** Instead of updating automatically, TeleGravity sends a Telegram notification with a **`[🔄 Güncelle ve Yeniden Başlat]`** button whenever a new version is pushed. You can also trigger an update anytime with **`/update`**.
+> - Ask the user: *"Should TeleGravity auto-update safely in the background while idle (default: `AUTO_UPDATE=true`), or would you prefer to update manually via Telegram `/update` / button (`AUTO_UPDATE=false`)?"*
+
+#### Option E: 🎤 Voice Messages (Completely Optional — Not Required)
 > Explain honestly: *"Text messaging works out of the box with zero extra API keys. Voice messages are completely optional — only if you want to speak to Antigravity from Telegram, you can optionally add a free `GEMINI_API_KEY` (Google AI Studio, no `ffmpeg` needed) or `OPENAI_API_KEY` (requires `ffmpeg`) to `.env` later."*
 
 ---

@@ -38,6 +38,7 @@ Clone https://github.com/keremerdogdu92/telegravity and follow AGENT_SETUP.md st
 | Busy-conversation guard (auto screenshot + Send / Queue / Cancel) | ✅ |
 | Conversation switch confirmation + last message preview | ✅ |
 | Dynamic `/model` switcher | ✅ |
+| Safe auto-update (`AUTO_UPDATE=true` default) + `/update` command | ✅ |
 | Questions, approvals, and terminal/tool Run / Skip | ✅ |
 | Dynamic projects and conversations | ✅ |
 | Optional project-scoped Telegram Forum Topics (+ `Standalone`) | ✅ |

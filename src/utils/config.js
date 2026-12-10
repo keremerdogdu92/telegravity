@@ -10,6 +10,7 @@ function loadConfig() {
     token,
     allowedUserId: allowedUserId.toString(),
     autoApprove: process.env.AUTO_APPROVE === 'true',
+    autoUpdate: process.env.AUTO_UPDATE !== 'false',
     cdpPort: process.env.CDP_PORT || '9333',
     cdpHost: process.env.CDP_HOST || '127.0.0.1',
     lang: process.env.LANG || 'tr',

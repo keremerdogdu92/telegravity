@@ -10,6 +10,7 @@ const { syncWorkspaceTopics } = require('../engine/topics');
 const { showTopicDashboard } = require('../features/topic-dashboard');
 const { stopExecution } = require('../engine/actions');
 const { pausePrompts, resumePrompts, getControlState } = require('../engine/control-state');
+const { handleUpdateCommand } = require('../features/updater');
 
 function registerCommands(bot, config) {
   bot.setMyCommands([
@@ -24,6 +25,7 @@ function registerCommands(bot, config) {
     { command: 'terminal', description: '💻 Son terminal çıktılarını göster' },
     { command: 'diff', description: '🔍 Son git diff değişikliklerini göster' },
     { command: 'status', description: '⚡ Bağlantı ve otomatik onay durumu' },
+    { command: 'update', description: '🔄 TeleGravity güncellemelerini kontrol et ve yükle' },
     { command: 'help', description: '❓ Kullanım rehberi ve komut açıklamaları' }
   ]).catch(err => console.error('Command menu error:', err));
 
@@ -153,6 +155,11 @@ function registerCommands(bot, config) {
     const result = await withPage(config, async (page) => stopExecution(page));
     const ok = !result?.error && result?.ok === true;
     await bot.sendMessage(msg.chat.id, ok ? '🛑 Stop sent to the active Antigravity execution.' : 'ℹ️ No stoppable Antigravity execution is visible right now.', { message_thread_id: msg.message_thread_id });
+  });
+
+  bot.onText(/\/update/, async (msg) => {
+    if (!canHandle(msg)) return;
+    await handleUpdateCommand(bot, msg.chat.id, config, { message_thread_id: msg.message_thread_id });
   });
 
   bot.onText(/\/status/, async (msg) => {
