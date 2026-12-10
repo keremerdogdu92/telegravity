@@ -51,6 +51,8 @@ describe('Antigravity navigation', () => {
     await openProject(page, 'Fisora');
     expect(discoverSrc).toContain('[data-testid="project-header"]');
     expect(discoverSrc).toContain('[data-testid="project-header-name"]');
+    expect(discoverSrc).toContain('scrollHeight');
     expect(openProjSrc).toContain('[data-testid="project-header"]');
+    expect(openProjSrc).toContain('scrollTop');
   });
 });
