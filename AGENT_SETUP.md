@@ -95,7 +95,11 @@ If the user says **Yes**, walk them through these exact beginner-friendly Telegr
 > - Every computer stays 100% isolated — client code never crosses machines.
 
 #### Option C: ⚡ Auto-Approve Mode (`AUTO_APPROVE` — Optional)
-> Ask: *"Do you use Antigravity in Turbo / auto-approve mode (`AUTO_APPROVE=true`), or do you prefer approving actions via Telegram buttons (`AUTO_APPROVE=false`)?"*
+> **How to explain it clearly to the user:**
+> - **`AUTO_APPROVE=false` (Default / Safest):** Whenever Antigravity pauses for permission (running a terminal command, approving a tool), TeleGravity forwards interactive **Approve / Deny (Run / Skip)** buttons to Telegram so you decide from your phone.
+> - **`AUTO_APPROVE=true` (Hands-Free / Turbo Companion):** TeleGravity skips manual approval friction on Telegram. Best if you already run Antigravity in **Turbo / auto-approve** mode and don't want to tap approval buttons for every step.
+> - **Note:** Regardless of `AUTO_APPROVE`, emergency controls (`/pause`, `/resume`, `/stop`) and the **Busy-Conversation Guard** (asking before interrupting an active chat) always remain active!
+> - Ask the user: *"Do you prefer approving actions with Telegram buttons (`AUTO_APPROVE=false`), or hands-free auto-approve (`AUTO_APPROVE=true`, ideal if you already use Antigravity in Turbo mode)?"*
 
 #### Option D: 🎤 Voice Messages (Completely Optional — Not Required)
 > Explain honestly: *"Text messaging works out of the box with zero extra API keys. Voice messages are completely optional — only if you want to speak to Antigravity from Telegram, you can optionally add a free `GEMINI_API_KEY` (Google AI Studio, no `ffmpeg` needed) or `OPENAI_API_KEY` (requires `ffmpeg`) to `.env` later."*
