@@ -96,8 +96,14 @@ async function handleProjectCallback(bot, query, config, deps = {}) {
 
   if (data.startsWith('nav:conversation:')) {
     const id = data.slice('nav:conversation:'.length);
-    const interaction = getInteraction(id);
-    if (!interaction || interaction.type !== 'conversation') {
+    const cached = getInteraction(id);
+    const buttonText = (query.message?.reply_markup?.inline_keyboard || [])
+      .flat()
+      .find((btn) => btn?.callback_data === data)?.text?.replace(/^✅\s*/, '').trim() || null;
+    const interaction = (cached && cached.type === 'conversation')
+      ? cached
+      : (id ? { type: 'conversation', id, title: buttonText || id } : null);
+    if (!interaction) {
       await bot.answerCallbackQuery(query.id, { text: 'Conversation entry expired. Run /conversations again.' });
       return;
     }
