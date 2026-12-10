@@ -19,26 +19,26 @@ describe('Multi-PC Forum UX fixes', () => {
   });
 
   it('isolates bots to their configured forum group while allowing private DMs', () => {
-    const config = { telegramForumChatId: '-1005955333918' };
-    expect(isAllowedChat({ id: 1092134882, type: 'private' }, config)).toBe(true);
-    expect(isAllowedChat({ id: -1005955333918, type: 'supergroup' }, config)).toBe(true);
-    expect(isAllowedChat({ id: -1006075714458, type: 'supergroup' }, config)).toBe(false);
+    const config = { telegramForumChatId: '-1001111111111' };
+    expect(isAllowedChat({ id: 123456789, type: 'private' }, config)).toBe(true);
+    expect(isAllowedChat({ id: -1001111111111, type: 'supergroup' }, config)).toBe(true);
+    expect(isAllowedChat({ id: -1002222222222, type: 'supergroup' }, config)).toBe(false);
   });
 
   it('forwards message_thread_id in /model and /screen replies', async () => {
     const bot = { sendMessage: vi.fn().mockResolvedValue({ message_id: 1 }) };
-    await showModelSelector(bot, -1005955333918, {}, {
+    await showModelSelector(bot, -1001111111111, {}, {
       messageThreadId: 42,
       withPage: async () => ({ activeModel: 'Gemini 4 Neon Medium', options: ['Gemini 4 Neon Medium'] })
     });
     expect(bot.sendMessage.mock.calls[0][2]).toMatchObject({ message_thread_id: 42 });
 
     const sendScreenshot = vi.fn().mockResolvedValue(undefined);
-    await takeScreenshot(bot, -1005955333918, {}, 'Shot', {
+    await takeScreenshot(bot, -1001111111111, {}, 'Shot', {
       messageThreadId: 42,
       withPage: async (_cfg, fn) => fn({}),
       sendScreenshot
     });
-    expect(sendScreenshot).toHaveBeenCalledWith(bot, -1005955333918, {}, 'Shot', { message_thread_id: 42 });
+    expect(sendScreenshot).toHaveBeenCalledWith(bot, -1001111111111, {}, 'Shot', { message_thread_id: 42 });
   });
 });

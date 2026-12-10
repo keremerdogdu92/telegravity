@@ -23,20 +23,19 @@ TeleGravity is a local-first, text-first control surface for Google Antigravity.
 
 | Capability | Status |
 |---|---|
-| Text prompts + streamed responses | ✅ |
-| Visible agent activity / timeline | ✅ |
-| Questions and approvals | ✅ |
-| Terminal/tool Run / Skip | ✅ |
+| Text prompts + full code-block-safe responses (3800-char auto-split) | ✅ |
+| Frozen process summary above final reply (plan + tools + duration) | ✅ |
+| Busy-conversation guard (auto screenshot + Send / Queue / Cancel) | ✅ |
+| Conversation switch confirmation + last message preview | ✅ |
+| Dynamic `/model` switcher | ✅ |
+| Questions, approvals, and terminal/tool Run / Skip | ✅ |
 | Dynamic projects and conversations | ✅ |
-| Project-scoped Telegram topics | ✅ |
-| Workspace / Agents / Inbox dashboards | ✅ |
-| Safe paginated Agent Supervisor | ✅ |
-| Pause / Resume / Stop controls | ✅ |
-| First-run setup wizard | ✅ |
-| Voice input through the same lifecycle | ✅ Optional OpenAI key + ffmpeg |
-| One-click Windows launcher | ✅ |
+| Optional project-scoped Telegram Forum Topics (+ `Standalone`) | ✅ |
+| Multi-PC support (1 Bot + 1 Forum Group per PC, zero VPN/port forwarding) | ✅ |
+| Workspace / Agents / Inbox dashboards & Pause / Resume / Stop | ✅ |
+| One-click Windows launcher & Desktop shortcut | ✅ |
+| Optional voice input (Gemini free tier without `ffmpeg`, or OpenAI + `ffmpeg`) | ✅ Optional |
 | macOS/Linux launcher | 🧪 Experimental |
-| File-edit / plan activity | Capability-gated; depends on the current Antigravity UI |
 
 ## Architecture
 
@@ -69,10 +68,9 @@ The CDP session is persistent and self-healing. A `MutationObserver` supplies ev
 
 - **Node.js 22.12.0 or newer**
 - Google Antigravity desktop application
-- Telegram bot token
-- Telegram user ID allowed to control the bot
-- Optional: Telegram forum/supergroup for project topics
-- Optional voice: `ffmpeg` and an OpenAI API key for transcription
+- **Required (only 2 values):** `TELEGRAM_BOT_TOKEN` + `ALLOWED_USER_ID`
+- **Optional:** Telegram Forum/Supergroup for project-based Topics (`TELEGRAM_FORUM_CHAT_ID`)
+- **Optional:** Voice transcription via `GEMINI_API_KEY` (no `ffmpeg` needed) or `OPENAI_API_KEY` + `ffmpeg`
 
 ## Quick start
 

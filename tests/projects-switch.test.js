@@ -16,7 +16,7 @@ describe('Conversation switch confirmation & last message preview', () => {
     const query = {
       id: 'q-switch',
       data: 'nav:conversation:conv-123',
-      message: { chat: { id: -1005691264690 }, message_id: 50, message_thread_id: 7 }
+      message: { chat: { id: -1001111111111 }, message_id: 50, message_thread_id: 7 }
     };
 
     await handleProjectCallback(bot, query, {}, {
@@ -36,7 +36,7 @@ describe('Conversation switch confirmation & last message preview', () => {
 
     expect(bot.sendMessage).toHaveBeenCalled();
     const [chatId, text, opts] = bot.sendMessage.mock.calls[0];
-    expect(chatId).toBe(-1005691264690);
+    expect(chatId).toBe(-1001111111111);
     expect(opts.message_thread_id).toBe(7);
     expect(text).toContain('Telegravity Test');
     expect(text).toContain('Tüm testler geçti ve sistem hazır.');

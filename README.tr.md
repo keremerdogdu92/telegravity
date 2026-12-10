@@ -6,31 +6,40 @@ TeleGravity, Antigravity masaüstü uygulaması için local-first ve text-first 
 
 > TeleGravity yalnızca Antigravity arayüzünde görünür olan state'i aktarır; gizli model chain-of-thought çıkarmaya çalışmaz.
 
-[English README](README.md)
+[English README](README.md) | [🤖 AI Ajan Kurulum Rehberi (`AGENT_SETUP.md`)](AGENT_SETUP.md)
+
+## 🤖 AI Ajanınla 2 Dakikada Kur (Tek Prompt)
+
+Bu linki kendi Antigravity (veya herhangi bir AI kodlama) ajanına atıp şu cümleyi yapıştırman yeterli:
+
+```text
+https://github.com/keremerdogdu92/telegravity reposunu klonla ve içindeki AGENT_SETUP.md rehberini adım adım takip ederek TeleGravity'yi bu bilgisayara kur. Proje bazlı Telegram Topic sistemi gibi opsiyonel özellikleri bana sor ve Telegram adımlarında beni yönlendir.
+```
+
+> **En sade kurulum için sadece 2 değer gerekir:** `TELEGRAM_BOT_TOKEN` ve `ALLOWED_USER_ID`. Proje Topic sistemi, Çoklu PC ve Sesli Mesaj tamamen **opsiyoneldir**.
 
 ## Neler çalışıyor?
 
-- Metin promptları ve Telegram'da canlı yanıt güncellemesi
-- Görünür thinking/activity timeline
+- Metin promptları ve **kesintisiz tam metin teslimi** (3800 karakter, kod bloklarını bozmadan otomatik parçalama)
+- Yanıtın üstünde kalan canlı/donmuş **Süreç Özeti** (plan adımları, çalışan araçlar, süre) + pasif alt-ajan (subagent) devam mesajı takibi
+- **Çalışan konuşmayı bölme koruması:** O konuşma aktifse otomatik ekran görüntüsü 📸 + `Yine de Gönder / Bitince Gönder / İptal`
+- Sohbete geçerken **net bildirim + son mesaj ve son yanıt özeti**
+- Dinamik **`/model`** değiştirici (Antigravity'deki mevcut modelleri canlı listeler)
 - Soru, approval ve terminal/tool Run/Skip işlemleri
-- Dinamik proje ve conversation keşfi
-- Her Antigravity projesi için bir Telegram topic
-- Projesiz sohbetler için tek `Standalone` topic
-- `/workspace`, `/agents` ve `/inbox` kontrol ekranları
-- Aynı lifecycle üzerinden voice input
-- Tek tık Windows launcher
-- `npm run doctor` ile bağlantı ve capability teşhisi
-- `npm run setup` first-run kurulum sihirbazı
-- `/pause`, `/resume`, `/stop` acil kontrol komutları
-- 5'li sayfalarda güvenli Agent Supervisor taraması
+- *(Opsiyonel)* **Proje bazlı Telegram Forum Topic sistemi:** Her Antigravity projesi için ayrı Topic + projesiz sohbetler için `Standalone`
+- *(Opsiyonel)* **Çoklu Bilgisayar desteği:** Ev / Ofis / Server PC için ayrı bot + ayrı Forum Grubu (sıfır VPN, sıfır port açma, hesap/üyelik değişse de çalışır)
+- *(Tamamen Opsiyonel)* Sesli mesaj desteği (`GEMINI_API_KEY` ile ffmpeg'siz veya `OPENAI_API_KEY` + ffmpeg)
+- `/workspace`, `/agents`, `/inbox`, `/pause`, `/resume`, `/stop`, `/screen`
+- Tek tık Windows launcher (`Launch_TeleGravity.bat`) & masaüstü kısayolu (`npm run setup-shortcut`)
+- `npm run doctor` ile canlı bağlantı ve uyumluluk teşhisi
 
 ## Gereksinimler
 
 - Node.js **22.12.0+**
 - Google Antigravity masaüstü uygulaması
-- Telegram bot tokenı
-- Botu kullanacak Telegram kullanıcı ID'si
-- Voice için opsiyonel: `ffmpeg` + OpenAI API key
+- **Zorunlu (sadece 2 değer):** `TELEGRAM_BOT_TOKEN` + `ALLOWED_USER_ID`
+- **Opsiyonel:** Proje Topic'leri için Telegram Forum Grubu (`TELEGRAM_FORUM_CHAT_ID`)
+- **Opsiyonel:** Sesli mesaj için `GEMINI_API_KEY` (ffmpeg gerekmez) veya `OPENAI_API_KEY` + `ffmpeg`
 
 ## Hızlı kurulum
 
