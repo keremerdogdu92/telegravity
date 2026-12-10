@@ -46,4 +46,23 @@ describe('AgentStateObserver', () => {
     expect(onState.mock.calls[1][0].status).toBe('thinking');
     await observer.stop();
   });
+
+  it('recovers cleanly when __telegravityStateChanged binding already exists from a previous run', async () => {
+    let bindingExists = true;
+    const page = {
+      removeExposedFunction: vi.fn(async () => { bindingExists = false; }),
+      exposeFunction: vi.fn(async (name) => {
+        if (bindingExists) throw new Error(`Failed to add page binding with name ${name}: window['${name}'] already exists!`);
+      }),
+      evaluate: vi.fn().mockResolvedValue(true),
+      isClosed: vi.fn(() => false)
+    };
+    const sessionManager = { getPage: vi.fn().mockResolvedValue(page) };
+    const extractState = vi.fn().mockResolvedValue({ status: 'idle', active: false, activityText: null, messages: [] });
+    const observer = new AgentStateObserver({ sessionManager, extractState, heartbeatMs: 60000 });
+
+    await expect(observer.start({ cdpHost: '127.0.0.1', cdpPort: '9333' }, vi.fn())).resolves.not.toThrow();
+    expect(page.removeExposedFunction).toHaveBeenCalledWith('__telegravityStateChanged');
+    await observer.stop();
+  });
 });

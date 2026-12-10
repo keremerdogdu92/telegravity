@@ -13,6 +13,8 @@ function loadConfig() {
     cdpPort: process.env.CDP_PORT || '9333',
     cdpHost: process.env.CDP_HOST || '127.0.0.1',
     lang: process.env.LANG || 'tr',
+    geminiApiKey: process.env.GEMINI_API_KEY || null,
+    geminiVoiceModel: process.env.GEMINI_VOICE_MODEL || 'gemini-3.5-flash-lite',
     whisperApiKey: process.env.OPENAI_API_KEY || null,
     telegramForumChatId: process.env.TELEGRAM_FORUM_CHAT_ID || null
   };

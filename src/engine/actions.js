@@ -20,7 +20,7 @@ async function typeAndSend(page, text) {
   try {
     if (typeof page.bringToFront === 'function') await page.bringToFront();
     await page.waitForSelector(selectors.CHAT_INPUT, { timeout: 5000, visible: true });
-    const baselineUsers = await page.$$eval('[aria-label="User message"]', (nodes) => nodes.length);
+    const baselineUsers = await page.$$eval(selectors.USER_MESSAGE, (nodes) => nodes.length);
     const inputState = await page.evaluate((inputSelector) => {
       const input = document.querySelector(inputSelector);
       if (!input) return { focused: false, hasContent: false };
@@ -46,7 +46,7 @@ async function typeAndSend(page, text) {
     } finally {
       await client.detach().catch(() => {});
     }
-    await page.waitForFunction((previousCount) => document.querySelectorAll('[aria-label="User message"]').length > previousCount, { timeout: 5000 }, baselineUsers);
+    await page.waitForFunction((userSelector, previousCount) => document.querySelectorAll(userSelector).length > previousCount, { timeout: 5000 }, selectors.USER_MESSAGE, baselineUsers);
     return { ok: true, action: 'send-message', verified: true };
   } catch (error) {
     return { ok: false, code: 'SEND_MESSAGE_FAILED', message: error?.message || String(error) };
@@ -86,8 +86,9 @@ async function stopExecution(page) {
     const result = await page.evaluate(() => {
       const buttons = Array.from(document.querySelectorAll('button,[role="button"]'));
       const candidates = buttons.filter((button) => {
+        const testId = (button.getAttribute('data-testid') || '').trim().toLowerCase();
         const aria = (button.getAttribute('aria-label') || '').trim().toLowerCase();
-        return aria === 'stop execution' && !button.disabled;
+        return (testId === 'input-cancel-button' || aria === 'stop execution') && !button.disabled;
       });
       const visible = candidates.filter((button) => button.offsetParent !== null);
       const target = visible.at(-1) || candidates.at(-1);

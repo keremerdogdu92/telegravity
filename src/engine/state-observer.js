@@ -47,9 +47,19 @@ class AgentStateObserver {
 
   async _ensureBinding(page) {
     if (this.bindingPages.has(page)) return;
-    await page.exposeFunction('__telegravityStateChanged', async () => {
-      await this._publishCurrentState();
-    });
+    if (typeof page.removeExposedFunction === 'function') {
+      await page.removeExposedFunction('__telegravityStateChanged').catch(() => {});
+    }
+    await page.evaluate(() => {
+      try { delete window.__telegravityStateChanged; } catch {}
+    }).catch(() => {});
+    try {
+      await page.exposeFunction('__telegravityStateChanged', async () => {
+        await this._publishCurrentState();
+      });
+    } catch (error) {
+      if (!/already exists/i.test(error?.message || '')) throw error;
+    }
     this.bindingPages.add(page);
   }
 

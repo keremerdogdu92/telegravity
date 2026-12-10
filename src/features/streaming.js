@@ -32,7 +32,7 @@ async function streamResponse(bot, chatId, config, initialMessageId) {
         });
       });
 
-      if (res.error || !res) return;
+      if (!res || res.error) return;
 
       const currentText = res;
 

@@ -1,5 +1,5 @@
 // src/features/voice.js
-// Transcribes Telegram voice messages safely, then routes the text through the same event-driven Antigravity lifecycle as typed prompts.
+// Transcribes Telegram voice messages via Gemini (native OGG, no ffmpeg) or OpenAI Whisper, then routes text through the shared Antigravity lifecycle.
 
 const fs = require('fs');
 const os = require('os');
@@ -8,18 +8,51 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const { runPromptLifecycle } = require('./response-lifecycle');
 
-async function transcribeVoice(bot, msg, config, deps = {}) {
+async function fetchWithRetry(fetchImpl, url, options = undefined, retries = 2) {
+  let lastError;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await fetchImpl(url, options);
+    } catch (error) {
+      lastError = error;
+      if (attempt < retries) await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+    }
+  }
+  const cause = lastError?.cause?.code || lastError?.cause?.message || '';
+  const detail = cause ? ` (${cause})` : '';
+  throw new Error(`${lastError?.message || 'fetch failed'}${detail}`);
+}
+
+async function transcribeWithGemini(audioBuffer, config, fetchImpl = fetch) {
+  const model = config.geminiVoiceModel || 'gemini-3.5-flash-lite';
+  const langLabel = config.lang === 'tr' ? 'Turkish' : 'English';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`;
+  const res = await fetchWithRetry(fetchImpl, url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{
+        parts: [
+          { text: `Transcribe this voice message verbatim in ${langLabel}. Return only the exact spoken words with natural punctuation, no extra commentary or labels.` },
+          { inline_data: { mime_type: 'audio/ogg', data: audioBuffer.toString('base64') } }
+        ]
+      }]
+    })
+  });
+  if (!res.ok) throw new Error(`Gemini transcription failed (${res.status}): ${await res.text()}`);
+  const result = await res.json();
+  const parts = result?.candidates?.[0]?.content?.parts || [];
+  return parts.map((p) => p.text || '').join('').trim();
+}
+
+async function transcribeWithWhisper(audioBuffer, config, deps = {}) {
   const fetchImpl = deps.fetchImpl || fetch;
   const execFile = deps.execFile || execFileSync;
   const id = crypto.randomUUID();
   const tempOga = path.join(os.tmpdir(), `telegravity-${id}.oga`);
   const tempWav = path.join(os.tmpdir(), `telegravity-${id}.wav`);
   try {
-    const fileInfo = await bot.getFile(msg.voice.file_id);
-    const downloadUrl = `https://api.telegram.org/file/bot${config.token}/${fileInfo.file_path}`;
-    const response = await fetchImpl(downloadUrl);
-    if (!response.ok) throw new Error(`Telegram voice download failed (${response.status}).`);
-    fs.writeFileSync(tempOga, Buffer.from(await response.arrayBuffer()));
+    fs.writeFileSync(tempOga, audioBuffer);
     try {
       execFile('ffmpeg', ['-i', tempOga, '-ar', '16000', '-ac', '1', tempWav, '-y'], { stdio: 'pipe' });
     } catch (error) {
@@ -45,10 +78,24 @@ async function transcribeVoice(bot, msg, config, deps = {}) {
   }
 }
 
+async function transcribeVoice(bot, msg, config, deps = {}) {
+  const fetchImpl = deps.fetchImpl || fetch;
+  const fileInfo = await bot.getFile(msg.voice.file_id);
+  const downloadUrl = `https://api.telegram.org/file/bot${config.token}/${fileInfo.file_path}`;
+  const response = await fetchWithRetry(fetchImpl, downloadUrl);
+  if (!response.ok) throw new Error(`Telegram voice download failed (${response.status}).`);
+  const audioBuffer = Buffer.from(await response.arrayBuffer());
+
+  if (config.geminiApiKey) {
+    return transcribeWithGemini(audioBuffer, config, fetchImpl);
+  }
+  return transcribeWithWhisper(audioBuffer, config, deps);
+}
+
 async function handleVoiceMessage(bot, msg, config, deps = {}) {
   const chatId = msg.chat.id;
-  if (!config.whisperApiKey) {
-    await bot.sendMessage(chatId, 'Voice input requires OPENAI_API_KEY in .env.', { message_thread_id: msg.message_thread_id });
+  if (!config.geminiApiKey && !config.whisperApiKey) {
+    await bot.sendMessage(chatId, 'Voice input requires GEMINI_API_KEY (recommended, free tier) or OPENAI_API_KEY in .env.', { message_thread_id: msg.message_thread_id });
     return { ok: false, code: 'VOICE_API_KEY_MISSING' };
   }
 
@@ -67,4 +114,4 @@ async function handleVoiceMessage(bot, msg, config, deps = {}) {
   }
 }
 
-module.exports = { handleVoiceMessage, transcribeVoice };
+module.exports = { handleVoiceMessage, transcribeVoice, transcribeWithGemini };

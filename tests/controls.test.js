@@ -24,6 +24,7 @@ describe('emergency controls', () => {
     const page = {
       evaluate: vi.fn(async (fn) => {
         expect(String(fn)).toContain('stop execution');
+        expect(String(fn)).toContain('input-cancel-button');
         return { ok: true, action: 'stop-execution' };
       })
     };

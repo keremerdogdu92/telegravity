@@ -2,7 +2,7 @@
 // Validates the normalized agent-state contract used by streaming, activity tracking, and Telegram message synchronization.
 
 import { describe, it, expect } from 'vitest';
-import { normalizeExtractedState } from '../src/engine/state-extractor.js';
+import { normalizeExtractedState, extractAgentState } from '../src/engine/state-extractor.js';
 
 describe('Structured agent state', () => {
   it('marks a live visible thought as thinking', () => {
@@ -47,5 +47,20 @@ describe('Structured agent state', () => {
     const state = normalizeExtractedState({ active: false, messages: [] });
     expect(state.status).toBe('ready');
     expect(state.latestAssistant).toBeNull();
+  });
+
+  it('supports modern Antigravity data-testid message and activity selectors', async () => {
+    let evaluatedSource = '';
+    const page = {
+      evaluate: async (fn) => {
+        evaluatedSource = String(fn);
+        return { conversationId: 'conv-1', active: true, activityText: 'Running tests', messages: [], approvals: [], question: null, toolRequest: null };
+      }
+    };
+    await extractAgentState(page);
+    expect(evaluatedSource).toContain('[data-testid="user-message"]');
+    expect(evaluatedSource).toContain('[data-testid="agent-response"]');
+    expect(evaluatedSource).toContain('input-cancel-button');
+    expect(evaluatedSource).toContain('status-loading-spinner');
   });
 });

@@ -13,4 +13,19 @@ describe('Antigravity capability detection', () => {
     expect(result.composer).toBe(true);
     expect(result.conversationIds).toBe(2);
   });
+
+  it('checks modern data-testid response and activity selectors without false approval positives', async () => {
+    let source = '';
+    const page = {
+      evaluate: async (fn) => {
+        source = String(fn);
+        return { connected: true, responseReader: true, liveActivity: true, approvalUi: false };
+      }
+    };
+    const result = await detectCapabilities(page);
+    expect(result.responseReader).toBe(true);
+    expect(source).toContain('[data-testid="agent-response"]');
+    expect(source).toContain('input-cancel-button');
+    expect(source).toContain('permissions-selector-trigger');
+  });
 });

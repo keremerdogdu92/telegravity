@@ -22,4 +22,17 @@ describe('Antigravity navigation', () => {
     const page = { evaluate: async () => ({ ok: false, code: 'PROJECT_NOT_FOUND' }) };
     expect(await openProject(page, 'Missing Project')).toEqual({ ok: false, code: 'PROJECT_NOT_FOUND' });
   });
+
+  it('falls back to querying all sidebar conversation rows when no Projects header exists', async () => {
+    let discoverFnSource = '';
+    const page = {
+      evaluate: async (fn) => {
+        const src = String(fn);
+        if (src.includes('conversation-row-sidebar')) discoverFnSource = src;
+        return { projects: [], conversations: [] };
+      }
+    };
+    await discoverNavigation(page);
+    expect(discoverFnSource).toContain('querySelectorAll(\'[data-testid="conversation-row-sidebar"]\')');
+  });
 });

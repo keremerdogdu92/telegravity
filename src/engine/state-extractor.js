@@ -27,26 +27,65 @@ async function extractAgentState(page) {
     const clean = (value) => (value || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
     const conversationId = location.pathname.match(/\/c\/([^/?#]+)/)?.[1] || null;
     const messagePrefix = conversationId || 'unscoped';
-    const messageNodes = Array.from(document.querySelectorAll('[aria-label="User message"], [aria-label="Agent response"]'));
+    const messageNodes = Array.from(document.querySelectorAll('[data-testid="user-message"], [aria-label="User message"], [data-testid="agent-response"], [aria-label="Agent response"]'));
     let userIndex = 0;
     let assistantIndex = 0;
+    const stripAssistantChrome = (node) => {
+      const clone = node.cloneNode(true);
+      const chromeSelectors = [
+        '.sr-only',
+        '[data-testid="worked-for-collapsible"]',
+        '[data-testid="step-plan-chip"]',
+        '[data-testid="step-plan"]',
+        '[data-testid="tool-group-collapsible"]',
+        '[data-testid="turn-cards-container"]',
+        '[data-testid="cascade-system-message-toolbar"]',
+        '[data-testid="status-loading-spinner"]'
+      ];
+      for (const sel of chromeSelectors) {
+        for (const el of clone.querySelectorAll(sel)) el.remove();
+      }
+      const blockTags = new Set(['P', 'DIV', 'LI', 'UL', 'OL', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'BLOCKQUOTE', 'TR', 'SECTION', 'ARTICLE', 'HR']);
+      const parts = [];
+      const walk = (el) => {
+        if (el.nodeType === 3) {
+          parts.push(el.nodeValue || '');
+          return;
+        }
+        if (el.nodeType !== 1) return;
+        const tag = el.tagName;
+        if (tag === 'BR') { parts.push('\n'); return; }
+        const isBlock = blockTags.has(tag);
+        if (isBlock && parts.length && !parts[parts.length - 1].endsWith('\n')) parts.push('\n');
+        for (const child of el.childNodes) walk(child);
+        if (isBlock && parts.length && !parts[parts.length - 1].endsWith('\n')) parts.push('\n');
+      };
+      walk(clone);
+      return parts.join('').replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    };
     const messages = messageNodes.map((node) => {
-      const role = node.getAttribute('aria-label') === 'User message' ? 'user' : 'assistant';
+      const isUser = node.getAttribute('data-testid') === 'user-message' || node.getAttribute('aria-label') === 'User message';
+      const role = isUser ? 'user' : 'assistant';
       const index = role === 'user' ? userIndex++ : assistantIndex++;
       const rawText = (node.innerText || node.textContent || '').replace(/\u00a0/g, ' ').trim();
-      if (role === 'user') return { id: `${messagePrefix}:user:${index}`, role, text: rawText, thought: null };
+      if (role === 'user') {
+        const contentNode = node.querySelector('[data-testid="user-message-content"]');
+        const userText = (contentNode?.innerText || contentNode?.textContent || rawText).replace(/\u00a0/g, ' ').trim();
+        return { id: `${messagePrefix}:user:${index}`, role, text: userText, thought: null };
+      }
       const buttons = Array.from(node.querySelectorAll('button'));
       const thoughtButton = buttons.find((button) => /^(thinking(?:\.*)?|thought for\s+\d+(?:\.\d+)?s)$/i.test(clean(button.innerText || button.textContent)));
-      const workedButton = buttons.find((button) => /^worked for\s+.+$/i.test(clean(button.innerText || button.textContent)));
+      const workedButton = node.querySelector('[data-testid="worked-for-collapsible"]') || buttons.find((button) => /^worked for\s+.+$/i.test(clean(button.innerText || button.textContent)));
       const worked = workedButton ? clean(workedButton.innerText || workedButton.textContent) : null;
-      if (!thoughtButton) return { id: `${messagePrefix}:assistant:${index}`, role, text: rawText, rawText, thought: null, worked };
+      const cleanedText = node.getAttribute('data-testid') === 'agent-response' ? stripAssistantChrome(node) : rawText;
+      if (!thoughtButton) return { id: `${messagePrefix}:assistant:${index}`, role, text: cleanedText, rawText, thought: null, worked };
       const header = clean(thoughtButton.innerText || thoughtButton.textContent);
       const live = /^thinking/i.test(header);
       const content = thoughtButton.parentElement?.nextElementSibling;
       const contentText = (content?.innerText || content?.textContent || '').replace(/\u00a0/g, ' ').trim();
       return live
         ? { id: `${messagePrefix}:assistant:${index}`, role, text: '', rawText, thought: { header, text: contentText || null, live: true }, worked }
-        : { id: `${messagePrefix}:assistant:${index}`, role, text: contentText || rawText.replace(/^Thought for\s+\d+(?:\.\d+)?s\s*/i, '').replace(/^Worked for\s+[^\n]+\s*/i, '').trim(), rawText, thought: { header, text: null, live: false }, worked };
+        : { id: `${messagePrefix}:assistant:${index}`, role, text: contentText || cleanedText.replace(/^Thought for\s+\d+(?:\.\d+)?s\s*/i, '').replace(/^Worked for\s+[^\n]+\s*/i, '').trim(), rawText, thought: { header, text: null, live: false }, worked };
     });
 
     const approvalKeywords = ['allow', 'yes', 'proceed', 'approve', 'deny', 'reject', 'always'];
@@ -105,10 +144,16 @@ async function extractAgentState(page) {
     }
 
     const loading = document.querySelector('[data-testid="agent-loading"]');
+    const cancelBtn = document.querySelector('[data-testid="input-cancel-button"]:not([disabled])');
+    const convView = document.querySelector('[data-testid="conversation-view"]');
+    const convSpinner = convView?.querySelector('[data-testid="status-loading-spinner"]') || null;
+    const latestToolGroup = Array.from((convView || document).querySelectorAll('[data-testid="tool-group-collapsible"]')).at(-1) || null;
     const latestAssistant = [...messages].reverse().find((message) => message.role === 'assistant');
     const thoughtLive = Boolean(latestAssistant?.thought?.live);
-    const activityText = clean(loading?.innerText || loading?.textContent) || (thoughtLive ? latestAssistant.thought.header : null);
-    return { conversationId, active: Boolean(loading) || thoughtLive, activityText, messages, approvals, question, toolRequest };
+    const active = Boolean(loading || cancelBtn || convSpinner) || thoughtLive;
+    const toolActivity = active && latestToolGroup ? clean(latestToolGroup.getAttribute('aria-label') || latestToolGroup.innerText || latestToolGroup.textContent) : null;
+    const activityText = clean(loading?.innerText || loading?.textContent) || toolActivity || (thoughtLive ? latestAssistant.thought.header : null);
+    return { conversationId, active, activityText, messages, approvals, question, toolRequest };
   });
   if (raw.question) raw.question.id = questionId(raw.question.title, raw.question.options, raw.conversationId);
   if (raw.toolRequest) raw.toolRequest.id = toolRequestId(raw.toolRequest.command, raw.toolRequest.title, raw.conversationId);

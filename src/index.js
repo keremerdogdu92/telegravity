@@ -1,3 +1,4 @@
+require('dns').setDefaultResultOrder('ipv4first');
 const { loadConfig } = require('./utils/config');
 const { createBot } = require('./bot/telegram');
 const { registerCommands } = require('./bot/commands');

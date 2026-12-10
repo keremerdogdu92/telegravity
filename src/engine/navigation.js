@@ -35,35 +35,11 @@ async function discoverNavigation(page) {
     let currentProject = null;
     let inStandalone = false;
 
-    for (const item of Array.from(root.children || [])) {
-      const sectionHeader = item.querySelector?.('[data-testid="section-header"]');
-      const sectionName = clean(sectionHeader?.textContent).toLowerCase();
-      if (sectionName === 'projects') {
-        currentProject = null;
-        inStandalone = false;
-        continue;
-      }
-      if (sectionName === 'conversations') {
-        currentProject = null;
-        inStandalone = true;
-        continue;
-      }
-
-      const projectButton = item.querySelector?.('button.group\\/headerbtn') ||
-        item.querySelector?.('[data-testid*="project-row"], [data-testid="project-row-sidebar"], [aria-label^="Project:"]');
-      if (projectButton && projectButton.getAttribute('data-testid') !== 'sidebar-add-project-button') {
-        const name = projectButton.getAttribute('aria-label')?.replace(/^Project:\s*/i, '') || clean(projectButton.textContent);
-        if (name && !projects.some((entry) => entry.name === name)) projects.push({ name });
-        currentProject = name || null;
-        inStandalone = false;
-        continue;
-      }
-
-      const row = item.querySelector?.('[data-testid="conversation-row-sidebar"]');
-      if (!row) continue;
+    const pushConversationRow = (row) => {
+      if (!row) return;
       const id = row.getAttribute('data-cascade-id') || row.querySelector('a[href*="/c/"]')?.getAttribute('href')?.split('/c/')[1] || null;
       const title = row.querySelector('a[aria-label]')?.getAttribute('aria-label') || clean(row.querySelector('span')?.textContent) || clean(row.textContent);
-      if (!id || !title) continue;
+      if (!id || !title || conversations.some((entry) => entry.id === id)) return;
       conversations.push({
         id,
         title,
@@ -72,6 +48,39 @@ async function discoverNavigation(page) {
         projectName: inStandalone ? null : currentProject,
         scope: inStandalone || !currentProject ? 'standalone' : 'project'
       });
+    };
+
+    if (projectHeader) {
+      for (const item of Array.from(root.children || [])) {
+        const sectionHeader = item.querySelector?.('[data-testid="section-header"]');
+        const sectionName = clean(sectionHeader?.textContent).toLowerCase();
+        if (sectionName === 'projects') {
+          currentProject = null;
+          inStandalone = false;
+          continue;
+        }
+        if (sectionName === 'conversations') {
+          currentProject = null;
+          inStandalone = true;
+          continue;
+        }
+
+        const projectButton = item.querySelector?.('button.group\\/headerbtn') ||
+          item.querySelector?.('[data-testid*="project-row"], [data-testid="project-row-sidebar"], [aria-label^="Project:"]');
+        if (projectButton && projectButton.getAttribute('data-testid') !== 'sidebar-add-project-button') {
+          const name = projectButton.getAttribute('aria-label')?.replace(/^Project:\s*/i, '') || clean(projectButton.textContent);
+          if (name && !projects.some((entry) => entry.name === name)) projects.push({ name });
+          currentProject = name || null;
+          inStandalone = false;
+          continue;
+        }
+
+        pushConversationRow(item.querySelector?.('[data-testid="conversation-row-sidebar"]'));
+      }
+    } else {
+      for (const row of Array.from(sidebar.querySelectorAll('[data-testid="conversation-row-sidebar"]'))) {
+        pushConversationRow(row);
+      }
     }
 
     return { projects, conversations };

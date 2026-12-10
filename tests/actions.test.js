@@ -20,6 +20,7 @@ describe('Antigravity actions', () => {
     const result = await typeAndSend(page, 'Hello Antigravity');
     expect(result).toEqual({ ok: true, action: 'send-message', verified: true });
     expect(cdp.send).toHaveBeenCalledWith('Input.insertText', { text: 'Hello Antigravity' });
+    expect(page.$$eval).toHaveBeenCalledWith(expect.stringContaining('[data-testid="user-message"]'), expect.any(Function));
     expect(page.waitForFunction).toHaveBeenCalled();
   });
 

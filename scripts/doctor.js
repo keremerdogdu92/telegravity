@@ -43,6 +43,7 @@ async function main() {
   console.log(`Node: ${process.version}`);
   console.log(`Platform: ${process.platform} ${process.arch}`);
   console.log(`Allowed user configured: ${yes(process.env.ALLOWED_USER_ID)}`);
+  console.log(`Gemini voice key configured: ${yes(process.env.GEMINI_API_KEY)}`);
   console.log(`OpenAI voice key configured: ${yes(process.env.OPENAI_API_KEY)}`);
 
   const telegram = await telegramHealth();
