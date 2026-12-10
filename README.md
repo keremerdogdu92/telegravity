@@ -6,7 +6,17 @@ TeleGravity is a local-first, text-first control surface for Google Antigravity.
 
 > TeleGravity mirrors only state that Antigravity visibly exposes. It does not attempt to recover hidden model chain-of-thought.
 
-[Türkçe README](README.tr.md)
+[Türkçe README](README.tr.md) | [🤖 AI Agent Setup Guide (`AGENT_SETUP.md`)](AGENT_SETUP.md)
+
+## 🤖 Install in 2 Minutes with Your AI Agent
+
+Just paste this prompt into Google Antigravity (or any coding agent) and let it set up everything for you:
+
+```text
+Clone https://github.com/keremerdogdu92/telegravity and follow AGENT_SETUP.md step by step to set up TeleGravity on this computer. Ask me about optional features like the project-based Telegram Topic system and walk me through the Telegram steps.
+```
+
+> **Minimum setup needs only 2 values:** `TELEGRAM_BOT_TOKEN` and `ALLOWED_USER_ID`. Project Topics, Multi-PC, and Voice are all **optional**.
 
 ## Why TeleGravity?
 
