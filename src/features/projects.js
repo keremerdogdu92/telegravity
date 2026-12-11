@@ -8,6 +8,7 @@ const { getTopicContext, setActiveConversation, setPendingNewConversation } = re
 const { wait } = require('../engine/actions');
 const { extractAgentState } = require('../engine/state-extractor');
 const { sendLongText } = require('../utils/telegram-helpers');
+const { syncPinnedStatus } = require('./pinned-status');
 
 function registerNavigation(navigation) {
   for (const project of navigation.projects || []) setInteraction(project.id, { type: 'project', ...project });
@@ -148,6 +149,14 @@ async function handleProjectCallback(bot, query, config, deps = {}) {
         lines.push('\n_(Bu sohbette henüz görünür mesaj yok.)_');
       }
       await sendLongText(bot, chatId, lines.join('\n'), { message_thread_id: threadId });
+      if (typeof bot.pinChatMessage === 'function') {
+        syncPinnedStatus(
+          bot,
+          { chatId, messageThreadId: threadId },
+          config,
+          { state: result.state, conversationTitle: interaction.title, allowQuotaFetch: false }
+        ).catch(() => {});
+      }
     }
     return;
   }

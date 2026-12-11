@@ -11,6 +11,7 @@ const { TelegramMessageTracker } = require('../bot/message-tracker');
 const { CompletionDetector } = require('./completion-detector');
 const { ProgressAccumulator, formatLiveProgress, formatFrozenSummary } = require('./progress-formatter');
 const { checkBusyAndPrompt, drainQueuedPrompt } = require('./busy-guard');
+const { syncPinnedStatus } = require('./pinned-status');
 
 // Single passive follow-up observer so subagent/background wakeups are never missed (0% CPU when idle).
 let activeFollowUpObserver = null;
@@ -283,6 +284,16 @@ async function runPromptLifecycle(bot, context, config, text, deps = {}) {
       await messageTracker.flush(bot, chatId, statusKey, frozen, statusOptions).catch(() => {});
       if (result.text) {
         await sendLongText(bot, chatId, result.text, statusOptions);
+      }
+
+      const pinSync = deps.syncPinnedStatus || (typeof bot.pinChatMessage === 'function' ? syncPinnedStatus : null);
+      if (pinSync) {
+        pinSync(
+          bot,
+          { chatId, messageThreadId: context.messageThreadId },
+          config,
+          { state: result.state, allowQuotaFetch: true }
+        ).catch(() => {});
       }
 
       // Check if user queued a follow-up prompt while this turn was running

@@ -14,6 +14,7 @@ const { pausePrompts, resumePrompts } = require('../engine/control-state');
 const { stopExecution } = require('../engine/actions');
 const { handleBusyCallback } = require('../features/busy-guard');
 const { handleUpdateCommand } = require('../features/updater');
+const { handlePinnedStatusCallback } = require('../features/pinned-status');
 
 function registerCallbacks(bot, config) {
   bot.on('callback_query', async (query) => {
@@ -131,6 +132,11 @@ function registerCallbacks(bot, config) {
       await proceedArtifact(bot, chatId, config);
       return;
     }
+    if (data === 'status:pin:refresh') {
+      await handlePinnedStatusCallback(bot, query, config);
+      return;
+    }
+
     if (data === 'update:apply') {
       await bot.answerCallbackQuery(query.id, { text: 'Güncelleme başlatılıyor...' }).catch(() => {});
       await handleUpdateCommand(bot, chatId, config, { message_thread_id: query.message.message_thread_id });

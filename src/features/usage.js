@@ -81,10 +81,9 @@ function formatUsageMessage(parsed, meta = {}) {
   return lines.join('\n');
 }
 
-async function showUsageStatus(bot, chatId, config, options = {}, deps = {}) {
+async function fetchUsageSnapshot(config, deps = {}) {
   const runWithPage = deps.withPage || withPage;
   const extract = deps.extractAgentState || extractAgentState;
-  const threadOpts = options.message_thread_id !== undefined ? { message_thread_id: options.message_thread_id } : {};
 
   const res = await runWithPage(config, async (page) => {
     const state = await extract(page).catch(() => null);
@@ -123,14 +122,46 @@ async function showUsageStatus(bot, chatId, config, options = {}, deps = {}) {
   });
 
   if (res?.error) {
-    await bot.sendMessage(chatId, `❌ Kota bilgisi alınamadı: ${res.error}`, threadOpts);
-    return res;
+    return { ok: false, error: res.error };
   }
 
-  const parsed = parseUsageText(res.usageRaw);
-  const message = formatUsageMessage(parsed, { activeModel: res.activeModel, contextUsage: res.contextUsage });
-  await bot.sendMessage(chatId, message, { parse_mode: 'Markdown', ...threadOpts });
-  return { ok: true, parsed };
+  const parsed = parseUsageText(res?.usageRaw || '');
+  return {
+    ok: true,
+    parsed,
+    activeModel: res?.activeModel || null,
+    contextUsage: res?.contextUsage || null,
+    fetchedAt: Date.now()
+  };
 }
 
-module.exports = { parseUsageText, formatUsageMessage, showUsageStatus, progressBar };
+async function showUsageStatus(bot, chatId, config, options = {}, deps = {}) {
+  const threadOpts = options.message_thread_id !== undefined ? { message_thread_id: options.message_thread_id } : {};
+  const snap = await fetchUsageSnapshot(config, deps);
+
+  if (!snap.ok) {
+    await bot.sendMessage(chatId, `❌ Kota bilgisi alınamadı: ${snap.error}`, threadOpts);
+    return { error: snap.error };
+  }
+
+  const message = formatUsageMessage(snap.parsed, { activeModel: snap.activeModel, contextUsage: snap.contextUsage });
+  await bot.sendMessage(chatId, message, { parse_mode: 'Markdown', ...threadOpts });
+
+  // Also feed shared quota cache & passively refresh existing pinned status if present
+  try {
+    const { updateCachedQuota, refreshExistingPinnedStatus } = require('./pinned-status');
+    if (snap.parsed?.groups?.length) updateCachedQuota(snap.parsed, snap.fetchedAt);
+    if (typeof bot.pinChatMessage === 'function') {
+      refreshExistingPinnedStatus(
+        bot,
+        { chatId, messageThreadId: options.message_thread_id },
+        config,
+        { state: { activeModel: snap.activeModel, contextUsage: snap.contextUsage } }
+      ).catch(() => {});
+    }
+  } catch (_) {}
+
+  return { ok: true, parsed: snap.parsed };
+}
+
+module.exports = { parseUsageText, formatUsageMessage, fetchUsageSnapshot, showUsageStatus, progressBar };
