@@ -8,6 +8,7 @@ const { withPage } = require('../engine/cdp');
 const { extractAgentState } = require('../engine/state-extractor');
 const { getTopicContext } = require('../engine/topics');
 const { fetchUsageSnapshot, progressBar } = require('./usage');
+const logger = require('../utils/logger');
 
 const DEFAULT_QUOTA_COOLDOWN_MS = 5 * 60 * 1000;
 const STATE_DIR = process.env.VITEST
@@ -100,28 +101,28 @@ function formatPinnedStatusMessage({
   quota = null,
   now = new Date()
 } = {}) {
-  const header = topicLabel ? `📌 **Canlı Durum — ${topicLabel}**` : '📌 **Canlı Durum**';
+  const header = topicLabel ? `📌 *Canlı Durum — ${topicLabel}*` : '📌 *Canlı Durum*';
   const bodyLines = [header];
 
   if (conversationTitle) {
     const trimmed = conversationTitle.length > 52 ? `${conversationTitle.slice(0, 52)}…` : conversationTitle;
-    bodyLines.push(`💬 **Sohbet:** \`${sanitizeInlineCode(trimmed)}\``);
+    bodyLines.push(`💬 *Sohbet:* \`${sanitizeInlineCode(trimmed)}\``);
   }
   if (activeModel) {
-    bodyLines.push(`🧠 **Model:** \`${sanitizeInlineCode(activeModel)}\``);
+    bodyLines.push(`🧠 *Model:* \`${sanitizeInlineCode(activeModel)}\``);
   }
   if (Number.isFinite(contextUsage?.percent)) {
     const pct = contextUsage.percent;
-    bodyLines.push(`🪟 **Context:** %${pct} \`[${progressBar(pct)}]\`${pct >= 80 ? ' ⚠️' : ''}`);
+    bodyLines.push(`🪟 *Context:* %${pct} \`[${progressBar(pct)}]\`${pct >= 80 ? ' ⚠️' : ''}`);
   } else {
-    bodyLines.push('🪟 **Context:** _henüz ölçülmedi_');
+    bodyLines.push('🪟 *Context:* _henüz ölçülmedi_');
   }
 
   const compactQuota = formatCompactQuota(quota);
   if (compactQuota) {
-    bodyLines.push(`⚡ **Kota:** ${compactQuota}`);
+    bodyLines.push(`⚡ *Kota:* ${compactQuota}`);
   } else {
-    bodyLines.push('⚡ **Kota:** _henüz okunmadı (🔄 Yenile)_');
+    bodyLines.push('⚡ *Kota:* _henüz okunmadı (🔄 Yenile)_');
   }
 
   const contentKey = bodyLines.join('\n');
@@ -233,11 +234,20 @@ async function syncPinnedStatus(bot, target = {}, config = {}, options = {}, dep
       reply_markup: replyMarkup,
       ...(messageThreadId !== undefined ? { message_thread_id: messageThreadId } : {})
     };
-    const sent = await bot.sendMessage(chatId, text, sendOpts);
+    let sent;
+    try {
+      sent = await bot.sendMessage(chatId, text, sendOpts);
+    } catch (err) {
+      logger.warn(`Pinned status Markdown send failed, retrying plain text: ${err.message}`);
+      const { parse_mode, ...plainOpts } = sendOpts;
+      sent = await bot.sendMessage(chatId, text.replace(/[*_`]/g, ''), plainOpts);
+    }
     const newId = sent?.message_id;
     if (newId) {
       if (typeof bot.pinChatMessage === 'function') {
-        await bot.pinChatMessage(chatId, newId, { disable_notification: true }).catch(() => {});
+        await bot.pinChatMessage(chatId, newId, { disable_notification: true }).catch((err) => {
+          logger.warn(`pinChatMessage failed: ${err.message}`);
+        });
       }
       pinnedStore.set(key, { messageId: newId, lastContentKey: contentKey, updatedAt: Date.now() });
       savePinnedStore();
